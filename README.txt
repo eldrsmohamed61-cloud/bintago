@@ -7,17 +7,12 @@ Theme and language preferences are kept locally as bt-theme and bt-lang.
 External reference links only open when a reader clicks them.
 
 Pages
-  index.html             Numbered course index and course totals
-  basics/ through practice/      Original chapters 1-7; practice/ has the quiz
-  auxiliary.html          8. Auxiliary views
-  tolerances.html         9. Limits, fits and surface texture
-  fasteners.html          10. Threads and fasteners
-  mechanisms.html         11. Gears, cams and belts
-  assembly.html           12. Working and assembly drawings
-  pictorial.html          13. Oblique, dimetric, perspective and shadows
-  cad.html                14. Introduction to CAD
-  glossary.html           Bilingual glossary
-  studio.html             Capstone project
+  index.html             Numbered 17-topic course index and verified totals
+  basics/, projection/, sections/       Original numbered topics retained
+  dimensions/, isometric/, intersections/         Companion lessons retained
+  practice/              The independent 12-question review quiz
+  *.html                 Later numbered topics, glossary, and capstone
+  studio.html            Capstone project
 
 Editing
   New lessons are plain HTML with inline SVG diagrams. At the bottom of each
