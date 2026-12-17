@@ -1,0 +1,199 @@
+/* bintago app layer: theme toggle, language toggle, dark palette, LTR support.
+   Loaded after style.css. Everything here is additive. */
+
+/* ---------- masthead controls ---------- */
+.bt-tools {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-inline-start: auto;
+    flex: none;
+}
+.bt-tool {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--bt-rule);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--bt-ink-2);
+    font-family: var(--bt-text);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
+}
+.bt-tool:hover { color: var(--bt-accent); border-color: var(--bt-accent); background: var(--bt-wash); }
+.bt-tool:active { transform: scale(0.98); }
+.bt-tool-icon { display: inline-flex; width: 14px; height: 14px; }
+.bt-tool-icon svg { display: block; width: 14px; height: 14px; }
+.bt-tool-text { white-space: nowrap; }
+.bt-tool[data-bt-lang] .bt-tool-text { font-weight: 600; }
+
+@media (max-width: 600px) {
+    .bt-mast { flex-wrap: nowrap; }
+    .bt-mast-line { display: none; }
+    .bt-mast-rule { max-width: none; }
+    .bt-tool { padding: 0 10px; }
+}
+
+/* ---------- quiz question label ---------- */
+html[lang="en"] .eng-q-text::before { content: "Question " counter(btq); }
+
+/* ---------- LTR corrections ---------- */
+html[dir="ltr"] .bt-strip-in {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent 100%);
+}
+html[dir="ltr"] .file-card .file-bullets { padding-inline-start: 20px; }
+
+/* =========================================================
+   Dark theme
+   ========================================================= */
+
+html[data-theme="dark"] {
+    color-scheme: dark;
+    --ds-page: #131211;
+    --ds-background-1: #1b1917;
+    --ds-background-2: #131211;
+    --ds-background-3: #2a2620;
+    --ds-white: #1b1917;
+    --ds-muted: #201d1a;
+    --ds-raised: #201d1a;
+    --ds-foreground-1: #efe9df;
+    --ds-foreground-2: rgb(239 233 223 / 0.72);
+    --ds-foreground-3: rgb(239 233 223 / 0.5);
+    --ds-foreground-4: rgb(239 233 223 / 0.2);
+    --ds-foreground-5: rgb(239 233 223 / 0.06);
+    --ds-border: rgb(239 233 223 / 0.2);
+    --ds-hairline: rgb(239 233 223 / 0.13);
+    --ds-ink: #efe9df;
+    --ds-ink-2: #b7afa2;
+    --ds-ink-3: #948c81;
+    --ds-ink-4: #6d665e;
+    --ds-hover: rgb(239 233 223 / 0.06);
+    --ds-scrim: rgb(0 0 0 / 0.55);
+    --ds-primary: #efe9df;
+    --ds-on-primary: #131211;
+    background: var(--ds-page);
+}
+
+html[data-theme="dark"] body { background: #131211; }
+
+html[data-theme="dark"] .file-card {
+    --bt-ink: #efe9df;
+    --bt-ink-2: #b7afa2;
+    --bt-ink-3: #948c81;
+    --bt-rule: #302b24;
+    --bt-paper: #1b1917;
+    --bt-wash: #16241f;
+    --bt-accent: #7cc9b0;
+    --bt-brass: #d8ac60;
+    color: var(--bt-ink);
+}
+
+/* masthead + hero */
+html[data-theme="dark"] .bt-hero {
+    background-color: #191714;
+    background-image:
+        repeating-linear-gradient(30deg, rgba(124, 201, 176, 0.06) 0 1px, transparent 1px 28px),
+        repeating-linear-gradient(-30deg, rgba(124, 201, 176, 0.06) 0 1px, transparent 1px 28px);
+}
+html[data-theme="dark"] .bt-cta {
+    background: #1d5b4f;
+    color: #eef7f3;
+}
+html[data-theme="dark"] .bt-cta:hover { background: #17453c; }
+html[data-theme="dark"] .bt-cta.is-quiet {
+    background: transparent;
+    color: var(--bt-accent);
+    box-shadow: inset 0 0 0 1px rgba(124, 201, 176, 0.35);
+}
+html[data-theme="dark"] .bt-cta.is-quiet:hover { background: rgba(124, 201, 176, 0.1); }
+
+/* chapter strip */
+html[data-theme="dark"] .bt-pill {
+    background: var(--bt-paper);
+    color: var(--bt-ink-2);
+}
+html[data-theme="dark"] .bt-pill.is-current {
+    background: #1d5b4f;
+    border-color: #2b6f61;
+    color: #eef7f3;
+}
+
+/* drawings */
+html[data-theme="dark"] .eng-sheet { background: var(--bt-paper); }
+html[data-theme="dark"] .eng-index-link:hover .file-row,
+html[data-theme="dark"] .eng-index-link:focus-visible .file-row { background: #201d1a; }
+
+/* quiz */
+html[data-theme="dark"] .eng-score { background: var(--bt-wash); }
+html[data-theme="dark"] .eng-opt {
+    background: var(--bt-paper);
+    border-color: var(--bt-rule);
+    color: var(--bt-ink);
+}
+html[data-theme="dark"] .eng-opt::before {
+    border-color: #4a443c;
+    background: #1b1917;
+}
+html[data-theme="dark"] .eng-opt:hover {
+    background: #201d1a;
+    border-color: #3b352d;
+}
+html[data-theme="dark"] .eng-opt:hover::before { border-color: var(--bt-accent); }
+html[data-theme="dark"] .eng-opt.is-right {
+    border-color: var(--bt-accent);
+    background: #16241f;
+}
+html[data-theme="dark"] .eng-opt.is-right::before {
+    border-color: var(--bt-accent);
+    background: var(--bt-accent);
+    box-shadow: inset 0 0 0 3.5px #16241f;
+}
+html[data-theme="dark"] .eng-opt.is-wrong {
+    border-color: #e2695f;
+    background: #2a1a17;
+}
+html[data-theme="dark"] .eng-opt.is-wrong::before {
+    border-color: #e2695f;
+    background: #e2695f;
+    box-shadow: inset 0 0 0 3.5px #2a1a17;
+}
+html[data-theme="dark"] .eng-reset {
+    background: var(--bt-paper);
+    border-color: rgba(124, 201, 176, 0.35);
+    color: var(--bt-accent);
+}
+html[data-theme="dark"] .eng-reset:hover { background: var(--bt-wash); }
+
+/* ---------- inline SVG drawings on dark ---------- */
+/* Presentation attributes are overridden by these rules; the line drawing keeps
+   the same structure and the same relative weights, inverted for a dark sheet. */
+html[data-theme="dark"] svg [fill="#fff"] { fill: #1b1917; }
+html[data-theme="dark"] svg [stroke="#251f21"] { stroke: #e9e4da; }
+html[data-theme="dark"] svg [fill="#251f21"] { fill: #e9e4da; }
+html[data-theme="dark"] svg [stroke="#585254"] { stroke: #cdc6bc; }
+html[data-theme="dark"] svg [fill="#585254"] { fill: #cdc6bc; }
+html[data-theme="dark"] svg [stroke="#6d6667"] { stroke: #b8b1a7; }
+html[data-theme="dark"] svg [fill="#6d6667"] { fill: #b8b1a7; }
+html[data-theme="dark"] svg [stroke="#8a8385"] { stroke: #9a938b; }
+html[data-theme="dark"] svg [fill="#8a8385"] { fill: #9a938b; }
+html[data-theme="dark"] svg [stroke="#b3acad"] { stroke: #8a8379; }
+html[data-theme="dark"] svg [fill="#b3acad"] { fill: #8a8379; }
+html[data-theme="dark"] svg [stroke="#5f9c8d"] { stroke: #6cc3a9; }
+html[data-theme="dark"] svg [fill="#5f9c8d"] { fill: #6cc3a9; }
+html[data-theme="dark"] svg [stroke="#ed313e"] { stroke: #ff7a70; }
+html[data-theme="dark"] svg [fill="#ed313e"] { fill: #ff7a70; }
+html[data-theme="dark"] svg [fill="#f4efec"] { fill: #23201d; }
+html[data-theme="dark"] svg [stroke="#f4efec"] { stroke: #23201d; }
+
+/* the sheet's own white frame reads as paper, not as a light box */
+html[data-theme="dark"] .eng-sheet svg { background: transparent; }

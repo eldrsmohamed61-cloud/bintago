@@ -1,52 +1,86 @@
 // Progressive enhancement for the static export: answers, feedback and scoring without React.
+// Language-aware: re-renders the verdicts and the score when the site language changes.
 (function () {
     var questions = Array.prototype.slice.call(document.querySelectorAll('.eng-q'));
     if (!questions.length) return;
     var total = questions.length;
-    var answered = {};
+    var state = {};
     var scoreNode = document.querySelector('.eng-score-n');
     var countNode = document.querySelector('.eng-score-s');
 
+    function lang() {
+        return document.documentElement.getAttribute('data-lang') === 'en' ? 'en' : 'ar';
+    }
+
+    function ui(key) {
+        var entry = window.BT_I18N && window.BT_I18N.ui ? window.BT_I18N.ui[key] : null;
+        if (!entry) return '';
+        return entry[lang()] || entry.ar || '';
+    }
+
+    function fmt(text, n) {
+        return String(text).replace('%n', n).replace('%t', total);
+    }
+
     function answeredCount() {
-        return Object.keys(answered).length;
+        return Object.keys(state).length;
     }
 
     function score() {
         var right = 0;
-        Object.keys(answered).forEach(function (key) {
-            if (answered[key]) right += 1;
+        Object.keys(state).forEach(function (key) {
+            if (state[key] && state[key].right) right += 1;
         });
         return right;
     }
 
     function paintScore() {
-        if (scoreNode) scoreNode.textContent = score() + ' صح من ' + total;
-        if (countNode) countNode.textContent = 'اتجاوب ' + answeredCount() + ' من ' + total;
+        if (scoreNode) scoreNode.textContent = fmt(ui('scoreRight'), score());
+        if (countNode) countNode.textContent = fmt(ui('scoreAnswered'), answeredCount());
     }
 
     function label(button) {
         return (button.textContent || '').replace(/\s+/g, ' ').trim();
     }
 
-    questions.forEach(function (question, index) {
+    function paint(index) {
+        var question = questions[index];
         var options = Array.prototype.slice.call(question.querySelectorAll('.eng-opt'));
         var correct = question.querySelector('.eng-opt[data-correct="true"]');
         var why = question.querySelector('.eng-why');
         var verdict = question.querySelector('.eng-verdict');
+        var current = state[index];
+
+        options.forEach(function (button) {
+            button.classList.remove('is-right', 'is-wrong');
+            button.setAttribute('aria-pressed', 'false');
+        });
+
+        if (!current) {
+            if (why) why.hidden = true;
+            if (verdict) verdict.textContent = '';
+            return;
+        }
+
+        if (correct) correct.classList.add('is-right');
+        if (!current.right && current.picked) current.picked.classList.add('is-wrong');
+        if (current.picked) current.picked.setAttribute('aria-pressed', 'true');
+        if (verdict) {
+            verdict.textContent = current.right
+                ? ui('right')
+                : ui('wrong') + (correct ? label(correct) : '') + '. ';
+        }
+        if (why) why.hidden = false;
+    }
+
+    questions.forEach(function (question, index) {
+        var options = Array.prototype.slice.call(question.querySelectorAll('.eng-opt'));
+        var correct = question.querySelector('.eng-opt[data-correct="true"]');
         if (!options.length || !correct) return;
         options.forEach(function (button) {
             button.addEventListener('click', function () {
-                options.forEach(function (other) {
-                    other.classList.remove('is-right', 'is-wrong');
-                    other.setAttribute('aria-pressed', 'false');
-                });
-                var right = button === correct;
-                correct.classList.add('is-right');
-                button.classList.add(right ? 'is-right' : 'is-wrong');
-                button.setAttribute('aria-pressed', 'true');
-                if (verdict) verdict.textContent = right ? 'صح. ' : 'لأ، الصح: ' + label(correct) + '. ';
-                if (why) why.hidden = false;
-                answered[index] = right;
+                state[index] = { picked: button, right: button === correct };
+                paint(index);
                 paintScore();
             });
         });
@@ -55,20 +89,21 @@
     var reset = document.querySelector('.eng-reset');
     if (reset) {
         reset.addEventListener('click', function () {
-            answered = {};
-            questions.forEach(function (question) {
+            state = {};
+            questions.forEach(function (question, index) {
                 Array.prototype.forEach.call(question.querySelectorAll('.eng-opt'), function (button) {
-                    button.classList.remove('is-right', 'is-wrong');
                     button.removeAttribute('aria-pressed');
                 });
-                var why = question.querySelector('.eng-why');
-                if (why) why.hidden = true;
-                var verdict = question.querySelector('.eng-verdict');
-                if (verdict) verdict.textContent = '';
+                paint(index);
             });
             paintScore();
         });
     }
+
+    document.addEventListener('bt:langchange', function () {
+        questions.forEach(function (question, index) { paint(index); });
+        paintScore();
+    });
 
     paintScore();
 })();

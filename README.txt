@@ -14,6 +14,9 @@ Structure
   practice/index.html        chapter 7 (interactive quiz)
   assets/style.css           all CSS (design tokens, layout, page design layer)
   assets/quiz.js             quiz answering and scoring (vanilla JS, no framework)
+  assets/app.css             theme + language layer: dark palette, controls, LTR corrections
+  assets/app.js              theme (light/dark) and language (Arabic/English) switching
+  assets/i18n.js             the English text for every page (the Arabic is in the HTML)
   assets/fonts/*.woff2       Inter + Fraunces (Latin), Noto Kufi Arabic + Noto Sans Arabic
   assets/licenses/           SIL Open Font License text for every bundled font, plus FONTS.txt
 
@@ -27,3 +30,7 @@ Notes
   - Every drawing is inline SVG inside the HTML; there are no image files.
   - The page is RTL Arabic with Latin technical terms; the SVG diagrams are pinned LTR.
   - No accounts, no forms, no analytics, no cookies, no third-party scripts or fonts.
+  - Two themes and two languages: the masthead has a light/dark toggle and an Arabic/English
+    switch. Both choices are remembered on the device (localStorage keys bt-theme, bt-lang);
+    with no stored choice the theme follows the system preference and the language is Arabic.
+    The English side mirrors the Arabic page by page; the drawings are the same inline SVG.
