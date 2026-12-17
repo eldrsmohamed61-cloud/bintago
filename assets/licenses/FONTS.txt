@@ -1,0 +1,14 @@
+Fonts bundled with this export
+
+Latin
+  inter-latin.woff2      Inter, weights 400/600 used. SIL Open Font License 1.1 - LICENSE-inter.txt
+  fraunces-latin.woff2   Fraunces, display serif. SIL Open Font License 1.1 - LICENSE-fraunces.txt
+
+Arabic
+  bintago-display.woff2      Noto Kufi Arabic Bold, headings. SIL Open Font License 1.1 - LICENSE-notokufiarabic.txt
+  bintago-text.woff2         Noto Sans Arabic Regular, body text. SIL Open Font License 1.1 - LICENSE-notosansarabic.txt
+  bintago-text-bold.woff2    Noto Sans Arabic SemiBold, emphasis. SIL Open Font License 1.1 - LICENSE-notosansarabic.txt
+
+All four families are open-licensed for use and redistribution, including web embedding.
+The Arabic files were subset to Arabic + Latin ranges and renamed; the Latin files are the
+Google Fonts latin subsets.
