@@ -1929,3 +1929,26 @@ window.BT_SUPABASE = {
         start();
     }
 })();
+
+/* bintago announcements: one link to the notice board in every chapter nav */
+(function () {
+    'use strict';
+    function add() {
+        var navs = document.querySelectorAll('nav.bt-course-nav');
+        for (var i = 0; i < navs.length; i++) {
+            var nav = navs[i];
+            if (nav.querySelector('a[href$="announcements.html"]')) continue;
+            var first = nav.querySelector('a[href]');
+            var prefix = '';
+            if (first && String(first.getAttribute('href')).indexOf('../') === 0) prefix = '../';
+            var a = document.createElement('a');
+            a.className = 'bt-pill';
+            a.href = prefix + 'announcements.html';
+            a.setAttribute('data-en', 'Announcements');
+            a.textContent = document.documentElement.getAttribute('data-lang') === 'en' ? 'Announcements' : 'الإعلانات';
+            nav.appendChild(a);
+        }
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add);
+    else add();
+})();
