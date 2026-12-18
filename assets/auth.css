@@ -1,0 +1,204 @@
+/* bintago accounts: sign-in card, progress table and admin dashboard.
+   Additive layer on top of app.css. Uses the same --bt-* tokens, so it follows
+   the light and dark themes and the RTL/LTR switch without extra rules. */
+
+.bt-account { gap: 8px; }
+.bt-account-dot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    background: var(--bt-accent);
+    color: var(--bt-paper);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+    text-transform: uppercase;
+    flex: none;
+}
+.bt-account-name { max-width: 12ch; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- cards ---------- */
+.bt-auth-wrap { display: flex; flex-direction: column; gap: 28px; padding: 8px 0 0; }
+.bt-auth-card {
+    border: 1px solid var(--bt-rule);
+    border-radius: 16px;
+    background: var(--bt-paper);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+.bt-auth-card h2 {
+    margin: 0;
+    font-family: var(--bt-display);
+    font-size: 24px;
+    line-height: 1.2;
+    color: var(--bt-ink);
+}
+.bt-auth-card p { margin: 0; color: var(--bt-ink-2); font-size: 14px; line-height: 1.6; }
+.bt-auth-card.is-narrow { max-width: 460px; }
+
+/* ---------- tabs ---------- */
+.bt-auth-tabs {
+    display: inline-flex;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid var(--bt-rule);
+    border-radius: 999px;
+    background: var(--bt-wash);
+    align-self: flex-start;
+}
+.bt-auth-tab {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--bt-ink-2);
+    font-family: var(--bt-text);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 16px;
+    border-radius: 999px;
+    cursor: pointer;
+    line-height: 1;
+}
+.bt-auth-tab[aria-selected="true"] {
+    background: var(--bt-paper);
+    color: var(--bt-ink);
+    box-shadow: 0 1px 2px rgb(37 31 33 / 12%);
+}
+
+/* ---------- form ---------- */
+.bt-auth-form { display: flex; flex-direction: column; gap: 14px; }
+.bt-field { display: flex; flex-direction: column; gap: 6px; }
+.bt-field label { font-size: 12px; font-weight: 600; color: var(--bt-ink-2); letter-spacing: 0; }
+.bt-field input {
+    font-family: var(--bt-text);
+    font-size: 15px;
+    color: var(--bt-ink);
+    background: var(--bt-paper);
+    border: 1px solid var(--bt-rule);
+    border-radius: 10px;
+    padding: 12px 14px;
+    min-height: 46px;
+    width: 100%;
+    box-sizing: border-box;
+}
+.bt-field input:focus {
+    outline: none;
+    border-color: var(--bt-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--bt-accent) 16%, transparent);
+}
+.bt-auth-submit {
+    appearance: none;
+    border: 0;
+    border-radius: 999px;
+    background: var(--bt-accent);
+    color: #f6fbf9;
+    font-family: var(--bt-text);
+    font-size: 14px;
+    font-weight: 600;
+    min-height: 46px;
+    padding: 0 22px;
+    cursor: pointer;
+}
+.bt-auth-submit:hover { background: color-mix(in srgb, var(--bt-accent) 88%, #000); }
+.bt-auth-submit[disabled] { opacity: 0.55; cursor: default; }
+.bt-auth-note { font-size: 13px; line-height: 1.6; color: var(--bt-ink-3); }
+.bt-auth-msg { font-size: 13px; line-height: 1.6; min-height: 20px; color: var(--bt-ink-2); }
+.bt-auth-msg[data-tone="bad"] { color: #b4443f; }
+.bt-auth-msg[data-tone="good"] { color: #2c6b5c; }
+html[data-theme="dark"] .bt-auth-msg[data-tone="bad"] { color: #ff8a80; }
+html[data-theme="dark"] .bt-auth-msg[data-tone="good"] { color: #7cc9b0; }
+
+/* ---------- stats ---------- */
+.bt-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+}
+.bt-stat {
+    border: 1px solid var(--bt-rule);
+    border-radius: 14px;
+    padding: 16px;
+    background: var(--bt-paper);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.bt-stat-value { font-family: var(--bt-display); font-size: 28px; line-height: 1.1; color: var(--bt-ink); }
+.bt-stat-label { font-size: 12px; color: var(--bt-ink-3); }
+
+/* ---------- progress list ---------- */
+.bt-progress-list { display: flex; flex-direction: column; border-top: 1px solid var(--bt-rule); }
+.bt-progress-row {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--bt-rule);
+    font-size: 14px;
+}
+.bt-progress-row a { color: var(--bt-ink); text-decoration: none; font-weight: 500; }
+.bt-progress-row a:hover { color: var(--bt-accent); text-decoration: underline; }
+.bt-badge {
+    font-size: 11px;
+    font-weight: 600;
+    border-radius: 999px;
+    padding: 4px 10px;
+    border: 1px solid var(--bt-rule);
+    color: var(--bt-ink-2);
+    white-space: nowrap;
+}
+.bt-badge[data-state="done"] { border-color: color-mix(in srgb, var(--bt-accent) 40%, transparent); color: var(--bt-accent); background: var(--bt-wash); }
+.bt-badge[data-state="started"] { border-color: color-mix(in srgb, var(--bt-brass) 45%, transparent); color: var(--bt-brass); }
+.bt-progress-score { font-variant-numeric: tabular-nums; color: var(--bt-ink-2); font-size: 13px; min-width: 62px; text-align: end; }
+
+/* ---------- admin table ---------- */
+.bt-table-wrap { overflow-x: auto; border: 1px solid var(--bt-rule); border-radius: 14px; }
+.bt-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.bt-table th, .bt-table td { padding: 10px 12px; text-align: start; border-bottom: 1px solid var(--bt-rule); white-space: nowrap; }
+.bt-table th { font-size: 11px; text-transform: none; color: var(--bt-ink-3); font-weight: 600; background: var(--bt-wash); }
+.bt-table tbody tr:last-child td { border-bottom: 0; }
+.bt-table td.is-num { font-variant-numeric: tabular-nums; }
+.bt-table tr[data-student] { cursor: pointer; }
+.bt-table tr[data-student]:hover td { background: var(--bt-wash); }
+.bt-table tr.bt-detail td { background: color-mix(in srgb, var(--bt-wash) 60%, transparent); white-space: normal; }
+.bt-detail-inner { display: flex; flex-wrap: wrap; gap: 8px; }
+.bt-chip {
+    font-size: 12px;
+    border: 1px solid var(--bt-rule);
+    border-radius: 999px;
+    padding: 4px 10px;
+    color: var(--bt-ink-2);
+    background: var(--bt-paper);
+}
+.bt-chip[data-state="done"] { color: var(--bt-accent); border-color: color-mix(in srgb, var(--bt-accent) 35%, transparent); }
+.bt-bar {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--bt-rule);
+    overflow: hidden;
+    min-width: 60px;
+}
+.bt-bar span { display: block; height: 100%; background: var(--bt-accent); }
+
+.bt-empty { color: var(--bt-ink-3); font-size: 14px; padding: 8px 0; }
+.bt-loading { color: var(--bt-ink-3); font-size: 14px; padding: 24px 0; }
+
+@media (max-width: 640px) {
+    .bt-auth-card { padding: 18px; }
+    .bt-progress-row { grid-template-columns: 1fr auto; }
+    .bt-progress-score { grid-column: 1 / -1; text-align: start; }
+}
+
+/* On a phone the masthead already carries the theme and language buttons, so
+   the account chip drops its name and keeps the initial. */
+@media (max-width: 600px) {
+    .bt-account-name { display: none; }
+    .bt-account { padding: 0 8px; }
+    .bt-account-dot { width: 16px; height: 16px; font-size: 9px; }
+}
