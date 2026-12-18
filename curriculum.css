@@ -19,3 +19,5 @@
 .bt-lesson h3{font-size:1.05rem;line-height:1.65;margin-block:1.4rem .4rem;color:var(--bt-ink)}
 .bt-lesson .file-callout{margin-block:1rem}
 .bt-lesson .file-steps{margin-block:1rem}
+
+[data-lang="en"] .bt-gloss dd span[lang="ar"]{display:none}
