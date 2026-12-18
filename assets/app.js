@@ -1546,3 +1546,385 @@ window.BT_SUPABASE = {
         isAdmin: function () { return adminFlag; }
     };
 })();
+
+/* bintago assistant: the site's study assistant. It answers from the chapters
+   and exercises on this site, through a Supabase edge function that holds the
+   model key. Nothing secret ships in this file. */
+(function () {
+    'use strict';
+
+    var CFG = window.BT_SUPABASE || {};
+    if (!CFG.url || !CFG.key) return;
+    if (window.__btAiBooted) return;
+    window.__btAiBooted = true;
+
+    var ENDPOINT = String(CFG.url).replace(/\/+$/, '') + '/functions/v1/assistant';
+    var MAX_TURNS = 8;
+
+    var TEXT = {
+        ar: {
+            fab: 'مساعد بنتاجو',
+            title: 'مساعد بنتاجو',
+            sub: 'من فصول الموقع وتمارينه',
+            intro: 'أهلاً، أنا مساعد بنتاجو. اسألني في الرسم الهندسي اللي على الموقع، وأجاوبك من الفصول والتمارين نفسها. ولو السؤال برّه محتوى الموقع هقولك.',
+            placeholder: 'اكتب سؤالك هنا',
+            send: 'ابعت',
+            thinking: 'بفكر',
+            close: 'اقفل',
+            errNet: 'مش قادر أوصل للسيرفر. اتأكد من النت وجرّب تاني.',
+            errLimit: 'وصلت لحد الأسئلة المسموح بيها النهاردة. جرّب تاني بكرة.',
+            errBusy: 'المساعد مشغول شوية. جرّب تاني بعد دقيقة.',
+            errEmpty: 'اكتب سؤالك الأول.',
+            src: 'من الفصل',
+            note: 'الإجابة من محتوى الموقع. راجعها بنفسك قبل ما تعتمد عليها.',
+            chips: ['الفرق بين المسقط الأول والتالت؟', 'إزاي أستنتج المسقط التالت الناقص؟', 'إمتى أستخدم القطاع الكامل؟'],
+            you: 'إنت'
+        },
+        en: {
+            fab: 'bintago assistant',
+            title: 'bintago assistant',
+            sub: 'from this site\u2019s chapters and practice',
+            intro: 'Hi, I am the bintago assistant. Ask me about engineering drawing and I will answer from the chapters and exercises on this site. If a question is outside the site\u2019s material, I will say so.',
+            placeholder: 'Type your question',
+            send: 'Send',
+            thinking: 'Thinking',
+            close: 'Close',
+            errNet: 'I could not reach the server. Check your connection and try again.',
+            errLimit: 'You have reached today\u2019s question limit. Try again tomorrow.',
+            errBusy: 'The assistant is busy right now. Try again in a minute.',
+            errEmpty: 'Type your question first.',
+            src: 'from',
+            note: 'Answered from this site\u2019s content. Check it before you rely on it.',
+            chips: ['First vs third angle views?', 'How do I find the missing third view?', 'When do I use a full section?'],
+            you: 'You'
+        }
+    };
+
+    var CSS = [
+        '.bt-ai-fab{position:fixed;inset-inline-end:20px;bottom:20px;z-index:900;display:inline-flex;align-items:center;gap:8px;',
+        'padding:11px 16px;border-radius:999px;border:1px solid var(--bt-rule,rgba(0,0,0,.14));',
+        'background:var(--bt-paper,#faf7f1);color:var(--bt-ink,#12433c);font:600 14px/1 var(--bt-display,inherit);',
+        'box-shadow:0 10px 26px rgba(18,67,60,.16);cursor:pointer}',
+        '.bt-ai-fab:hover{background:var(--bt-wash,rgba(18,67,60,.06))}',
+        '.bt-ai-fab svg{width:18px;height:18px;flex:none}',
+        '.bt-ai-panel{position:fixed;inset-inline-end:20px;bottom:76px;z-index:901;width:min(390px,calc(100vw - 32px));',
+        'max-height:min(74vh,620px);display:flex;flex-direction:column;overflow:hidden;border-radius:16px;',
+        'border:1px solid var(--bt-rule,rgba(0,0,0,.14));background:var(--bt-paper,#faf7f1);color:var(--bt-text,#2c3a37);',
+        'box-shadow:0 18px 50px rgba(18,67,60,.24)}',
+        '.bt-ai-panel[hidden]{display:none}',
+        '.bt-ai-head{display:flex;align-items:flex-start;gap:10px;padding:14px 14px 12px;border-bottom:1px solid var(--bt-rule,rgba(0,0,0,.1))}',
+        '.bt-ai-head b{display:block;font:700 15px/1.3 var(--bt-display,inherit);color:var(--bt-ink,#12433c)}',
+        '.bt-ai-head span{display:block;font-size:12px;color:var(--bt-ink-3,rgba(0,0,0,.5));margin-top:2px}',
+        '.bt-ai-close{margin-inline-start:auto;border:0;background:transparent;color:var(--bt-ink-3,rgba(0,0,0,.5));',
+        'font-size:20px;line-height:1;cursor:pointer;padding:2px 6px;border-radius:8px}',
+        '.bt-ai-close:hover{background:var(--bt-wash,rgba(0,0,0,.05));color:var(--bt-ink,#12433c)}',
+        '.bt-ai-log{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;font-size:14px;line-height:1.65}',
+        '.bt-ai-msg{max-width:92%;padding:10px 12px;border-radius:12px;white-space:pre-wrap;word-wrap:break-word}',
+        '.bt-ai-msg.me{align-self:flex-start;background:var(--bt-ink,#12433c);color:var(--bt-paper,#faf7f1);white-space:pre-wrap}',
+        '.bt-ai-msg.bot{align-self:flex-end;background:var(--bt-wash,rgba(18,67,60,.06));border:1px solid var(--bt-rule,rgba(0,0,0,.08))}',
+        '.bt-ai-msg.bot p{margin:0 0 8px}.bt-ai-msg.bot p:last-child{margin:0}',
+        '.bt-ai-msg.bot ul,.bt-ai-msg.bot ol{margin:6px 0;padding-inline-start:20px}',
+        '.bt-ai-msg.bot li{margin:3px 0}',
+        '.bt-ai-msg.bot strong{color:var(--bt-ink,#12433c)}',
+        '.bt-ai-msg.bot pre{background:var(--bt-paper,#fff);border:1px solid var(--bt-rule,rgba(0,0,0,.1));',
+        'padding:8px;border-radius:8px;overflow-x:auto;font-size:12px;margin:6px 0}',
+        '.bt-ai-src{margin-top:8px;padding-top:6px;border-top:1px dashed var(--bt-rule,rgba(0,0,0,.14));',
+        'font-size:11.5px;color:var(--bt-ink-3,rgba(0,0,0,.5))}',
+        '.bt-ai-chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 10px}',
+        '.bt-ai-chip{border:1px solid var(--bt-rule,rgba(0,0,0,.14));background:transparent;color:var(--bt-ink,#12433c);',
+        'border-radius:999px;padding:6px 10px;font-size:12px;cursor:pointer;text-align:start}',
+        '.bt-ai-chip:hover{background:var(--bt-wash,rgba(18,67,60,.06))}',
+        '.bt-ai-form{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--bt-rule,rgba(0,0,0,.1))}',
+        '.bt-ai-form textarea{flex:1;resize:none;min-height:42px;max-height:110px;padding:10px 12px;border-radius:10px;',
+        'border:1px solid var(--bt-rule,rgba(0,0,0,.16));background:var(--bt-bg,#fff);color:inherit;font:inherit;font-size:14px}',
+        '.bt-ai-form button{border:0;border-radius:10px;padding:0 16px;background:var(--bt-ink,#12433c);',
+        'color:var(--bt-paper,#faf7f1);font-weight:600;font-size:14px;cursor:pointer}',
+        '.bt-ai-form button[disabled]{opacity:.5;cursor:default}',
+        '.bt-ai-note{padding:0 14px 10px;font-size:11px;color:var(--bt-ink-3,rgba(0,0,0,.45))}',
+        '.bt-ai-dots{display:inline-block;width:14px;text-align:start}',
+        '@media (max-width:520px){.bt-ai-fab{inset-inline-end:14px;bottom:14px;padding:10px 14px}',
+        '.bt-ai-panel{inset-inline-end:8px;inset-inline-start:8px;bottom:70px;width:auto;max-height:78vh}}'
+    ].join('');
+
+    function lang() {
+        return document.documentElement.getAttribute('data-lang') === 'en' ? 'en' : 'ar';
+    }
+    function t(key) {
+        var pack = TEXT[lang()] || TEXT.ar;
+        return pack[key];
+    }
+    function esc(s) {
+        return String(s == null ? '' : s)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    /* tiny markdown: bold, inline code, bullets, numbered steps, paragraphs */
+    function fmt(src) {
+        var text = esc(src).replace(/\r\n/g, '\n');
+        var blocks = text.split(/\n{2,}/);
+        var out = [];
+        for (var b = 0; b < blocks.length; b++) {
+            var lines = blocks[b].split('\n');
+            var html = '', list = null;
+            for (var i = 0; i < lines.length; i++) {
+                var line = lines[i];
+                var mBullet = line.match(/^\s*[-*\u2022]\s+(.*)$/);
+                var mNum = line.match(/^\s*(\d+)[.)]\s+(.*)$/);
+                if (mBullet || mNum) {
+                    var kind = mBullet ? 'ul' : 'ol';
+                    if (list !== kind) {
+                        if (list) html += '</' + list + '>';
+                        html += '<' + kind + '>';
+                        list = kind;
+                    }
+                    html += '<li>' + inline(mBullet ? mBullet[1] : mNum[2]) + '</li>';
+                    continue;
+                }
+                if (list) { html += '</' + list + '>'; list = null; }
+                if (!line.trim()) continue;
+                html += '<p>' + inline(line) + '</p>';
+            }
+            if (list) html += '</' + list + '>';
+            if (html) out.push(html);
+        }
+        return out.join('');
+    }
+    function inline(s) {
+        return s
+            .replace(/`([^`]+)`/g, '<code>$1</code>')
+            .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    }
+
+    function pageSlug() {
+        var path = location.pathname.replace(/index\.html$/, '').replace(/\/+$/, '');
+        var seg = path.split('/').filter(Boolean);
+        var last = seg.length ? seg[seg.length - 1] : '';
+        if (!last || last === 'bintago') return 'index';
+        return last.replace(/\.html$/, '');
+    }
+
+    function token() {
+        try {
+            if (window.BT_AUTH && typeof window.BT_AUTH.session === 'function') {
+                var s = window.BT_AUTH.session();
+                if (s && s.access_token) return s.access_token;
+            }
+        } catch (e) { /* signed out */ }
+        return CFG.key;
+    }
+
+    var history = [];
+    var busy = false;
+    var els = null;
+
+    function build() {
+        if (document.querySelector('.bt-ai-fab')) return;
+        var style = document.createElement('style');
+        style.setAttribute('data-bt-ai', '');
+        style.appendChild(document.createTextNode(CSS));
+        document.head.appendChild(style);
+
+        var fab = document.createElement('button');
+        fab.type = 'button';
+        fab.className = 'bt-ai-fab';
+        fab.setAttribute('aria-expanded', 'false');
+        fab.setAttribute('aria-controls', 'bt-ai-panel');
+        fab.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+            '<path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9.9 9.9 0 0 1-2.8-.4L4 21l1.6-3.9A8.2 8.2 0 0 1 3 11.5 8.4 8.4 0 0 1 12 3a8.4 8.4 0 0 1 9 8.5z"/></svg>' +
+            '<span class="bt-ai-fab-label"></span>';
+
+        var panel = document.createElement('section');
+        panel.className = 'bt-ai-panel';
+        panel.id = 'bt-ai-panel';
+        panel.hidden = true;
+        panel.setAttribute('role', 'dialog');
+        panel.setAttribute('aria-modal', 'false');
+        panel.innerHTML =
+            '<div class="bt-ai-head"><div><b class="bt-ai-title"></b><span class="bt-ai-sub"></span></div>' +
+            '<button type="button" class="bt-ai-close" aria-label="close">\u00d7</button></div>' +
+            '<div class="bt-ai-log" role="log" aria-live="polite"></div>' +
+            '<div class="bt-ai-chips"></div>' +
+            '<form class="bt-ai-form"><textarea rows="1" class="bt-ai-input" aria-label="question"></textarea>' +
+            '<button type="submit" class="bt-ai-send"></button></form>' +
+            '<div class="bt-ai-note"></div>';
+
+        document.body.appendChild(fab);
+        document.body.appendChild(panel);
+
+        els = {
+            fab: fab, panel: panel,
+            log: panel.querySelector('.bt-ai-log'),
+            chips: panel.querySelector('.bt-ai-chips'),
+            form: panel.querySelector('.bt-ai-form'),
+            input: panel.querySelector('.bt-ai-input'),
+            send: panel.querySelector('.bt-ai-send'),
+            note: panel.querySelector('.bt-ai-note')
+        };
+
+        fab.addEventListener('click', function () { toggle(panel.hidden); });
+        panel.querySelector('.bt-ai-close').addEventListener('click', function () { toggle(false); fab.focus(); });
+        panel.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Escape') { toggle(false); fab.focus(); }
+        });
+        els.form.addEventListener('submit', function (ev) {
+            ev.preventDefault();
+            ask(els.input.value);
+        });
+        els.input.addEventListener('input', function () {
+            els.input.style.height = 'auto';
+            els.input.style.height = Math.min(els.input.scrollHeight, 110) + 'px';
+        });
+        els.input.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Enter' && !ev.shiftKey) {
+                ev.preventDefault();
+                ask(els.input.value);
+            }
+        });
+
+        paint();
+        if (!history.length) {
+            addBot(t('intro'));
+        }
+    }
+
+    function paint() {
+        if (!els) return;
+        els.fab.querySelector('.bt-ai-fab-label').textContent = t('fab');
+        els.fab.setAttribute('aria-label', t('fab'));
+        els.panel.querySelector('.bt-ai-title').textContent = t('title');
+        els.panel.querySelector('.bt-ai-sub').textContent = t('sub');
+        els.input.setAttribute('placeholder', t('placeholder'));
+        els.input.setAttribute('aria-label', t('placeholder'));
+        els.send.textContent = t('send');
+        els.note.textContent = t('note');
+        els.chips.innerHTML = '';
+        var chips = t('chips') || [];
+        for (var i = 0; i < chips.length; i++) {
+            (function (q) {
+                var b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'bt-ai-chip';
+                b.textContent = q;
+                b.addEventListener('click', function () { ask(q); });
+                els.chips.appendChild(b);
+            })(chips[i]);
+        }
+        if (history.length) {
+            els.log.innerHTML = '';
+            for (var h = 0; h < history.length; h++) render(history[h].role, history[h].content);
+        }
+    }
+
+    function toggle(open) {
+        els.panel.hidden = !open;
+        els.fab.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) {
+            setTimeout(function () { els.input.focus(); }, 30);
+        }
+    }
+
+    function render(role, content) {
+        var div = document.createElement('div');
+        div.className = 'bt-ai-msg ' + (role === 'user' ? 'me' : 'bot');
+        if (role === 'user') div.textContent = content;
+        else div.innerHTML = fmt(content);
+        els.log.appendChild(div);
+        els.log.scrollTop = els.log.scrollHeight;
+        return div;
+    }
+
+    function addBot(content) {
+        history.push({ role: 'assistant', content: content });
+        trim();
+        return render('assistant', content);
+    }
+
+    function trim() {
+        while (history.length > MAX_TURNS) history.shift();
+    }
+
+    function pending() {
+        var div = document.createElement('div');
+        div.className = 'bt-ai-msg bot';
+        div.innerHTML = '<span class="bt-ai-dots">\u2022\u2022\u2022</span> ' + esc(t('thinking'));
+        els.log.appendChild(div);
+        els.log.scrollTop = els.log.scrollHeight;
+        return div;
+    }
+
+    function ask(text) {
+        var q = String(text || '').trim();
+        if (!q) { els.input.focus(); return; }
+        if (busy) return;
+        busy = true;
+        els.send.disabled = true;
+        els.input.value = '';
+        els.input.style.height = 'auto';
+
+        history.push({ role: 'user', content: q });
+        trim();
+        render('user', q);
+        var wait = pending();
+
+        var payload = { messages: [], lang: lang(), page: pageSlug() };
+        for (var i = 0; i < history.length; i++) {
+            payload.messages.push({ role: history[i].role, content: history[i].content });
+        }
+
+        fetch(ENDPOINT, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'apikey': CFG.key,
+                'Authorization': 'Bearer ' + token()
+            },
+            body: JSON.stringify(payload)
+        }).then(function (res) {
+            return res.json().catch(function () { return {}; }).then(function (body) {
+                return { ok: res.ok, status: res.status, body: body };
+            });
+        }).then(function (out) {
+            if (wait.parentNode) wait.parentNode.removeChild(wait);
+            if (out.ok && out.body && out.body.answer) {
+                var node = addBot(out.body.answer);
+                if (out.body.sources && out.body.sources.length) {
+                    var src = document.createElement('div');
+                    src.className = 'bt-ai-src';
+                    var names = [];
+                    for (var s = 0; s < out.body.sources.length && s < 3; s++) {
+                        var item = out.body.sources[s];
+                        names.push(lang() === 'en' ? (item.title_en || item.title) : (item.title || item.title_en));
+                    }
+                    src.textContent = t('src') + ': ' + names.join(' \u00b7 ');
+                    node.appendChild(src);
+                }
+            } else if (out.status === 429 || (out.body && out.body.error === 'rate_limited')) {
+                addBot(t('errLimit'));
+            } else if (out.status === 503 || (out.body && out.body.error === 'busy')) {
+                addBot(t('errBusy'));
+            } else {
+                addBot(t('errNet'));
+            }
+        }).catch(function () {
+            if (wait.parentNode) wait.parentNode.removeChild(wait);
+            addBot(t('errNet'));
+        }).then(function () {
+            busy = false;
+            els.send.disabled = false;
+            els.input.focus();
+        });
+    }
+
+    function start() {
+        if (!document.body) return;
+        build();
+        document.addEventListener('bt:langchange', paint);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', start);
+    } else {
+        start();
+    }
+})();
