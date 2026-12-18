@@ -15,6 +15,18 @@
             .replace(/\u066C/g, '');
     }
 
+    function emit(kind, item, correct, score, total) {
+        try {
+            document.dispatchEvent(new CustomEvent('bt:grade', {
+                detail: { kind: kind, item: item, correct: correct, score: score, total: total }
+            }));
+        } catch (e) {}
+    }
+
+    function formIndex(list, form) {
+        return Array.prototype.slice.call(document.querySelectorAll(list)).indexOf(form) + 1;
+    }
+
     function gradeNumeric(form) {
         var fields = Array.prototype.slice.call(form.querySelectorAll('[data-answer]'));
         var right = 0;
@@ -27,6 +39,7 @@
         var out = form.querySelector('output');
         if (out) out.textContent = say(right + ' صحيح من ' + fields.length,
                                        right + ' of ' + fields.length + ' correct');
+        emit('numeric', 'form-' + formIndex('form.bt-grade', form), right === fields.length, right, fields.length);
     }
 
     function gradeChoice(form) {
@@ -53,6 +66,7 @@
             ? say('صح.', 'Right.')
             : say('لأ. الإجابة الصح معلّمة بخط متقطع.', 'Not that one. The right answer is outlined.');
         form.dataset.checked = 'true';
+        emit('mcq', 'choice-' + formIndex('form.bt-mcq', form), ok, ok ? 1 : 0, 1);
     }
 
     function wire() {
