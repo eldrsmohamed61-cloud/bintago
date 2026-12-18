@@ -6,7 +6,8 @@
    Rules it keeps:
    - front page only (needs .bt-hero), never on chapters
    - skipped for readers who ask for reduced motion
-   - skipped when the reader arrives from another page of the site
+   - plays on every arrival at the homepage, including a return from
+     another page of the site
    - replayed on reload and on direct links
    - ?intro=0 turns it off, ?intro=1 forces it
    - decorative: aria-hidden, removed from the DOM when it ends, and it can
@@ -28,10 +29,8 @@
     var reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
     if (reduce && reduce.matches && force !== '1') { release(); return; }
 
-    var nav = null;
-    try { nav = performance.getEntriesByType('navigation')[0] || null; } catch (e) {}
-    var fromSite = document.referrer && document.referrer.indexOf(location.origin) === 0;
-    if (!force && fromSite && nav && nav.type === 'navigate') { release(); return; }
+    /* the sheet plays on every arrival at the homepage, including a return
+       from another page of the site; ?intro=0 still turns it off */
 
     var CSS = [
         '.bti{position:fixed;inset:0;z-index:2147483000;overflow:hidden;display:grid;place-items:center;',
