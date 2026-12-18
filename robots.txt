@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+Disallow: /account.html
+
+Sitemap: https://eldrsmohamed61-cloud.github.io/bintago/sitemap.xml
