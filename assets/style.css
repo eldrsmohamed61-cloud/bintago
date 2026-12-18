@@ -1403,3 +1403,127 @@ body { background: var(--ds-page); }
     --file-font-display: var(--bt-display);
     --file-font-text: var(--bt-text);
 }
+
+/* =========================================================
+   Motion layer — reading-first animation for bintago
+   app.js adds html.bt-motion only when the reader has not asked for
+   reduced motion, so without JS and for reduced-motion readers the
+   page stays exactly as it was: static, fully visible, no motion.
+   Everything below moves opacity and transform only; nothing here
+   changes layout or line height while reading.
+   ========================================================= */
+
+/* ---------- reading progress ---------- */
+.bt-progress {
+    position: fixed;
+    inset-block-start: 0;
+    inset-inline: 0;
+    height: 2px;
+    z-index: 60;
+    pointer-events: none;
+    background: var(--bt-accent, #12433c);
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+    opacity: 0;
+    transition: opacity 260ms ease;
+    will-change: transform;
+}
+html[dir="rtl"] .bt-progress { transform-origin: 100% 50%; }
+html.bt-motion .bt-progress.is-live { opacity: 0.85; }
+
+/* ---------- scroll reveals ---------- */
+html.bt-motion [data-bt-in] {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+}
+html.bt-motion [data-bt-in].is-shown {
+    opacity: 1;
+    transform: none;
+    transition:
+        opacity 460ms cubic-bezier(0.22, 0.68, 0.32, 1),
+        transform 560ms cubic-bezier(0.22, 0.68, 0.32, 1);
+    transition-delay: var(--bt-delay, 0ms);
+}
+
+/* ---------- first paint: masthead and hero ---------- */
+@keyframes bt-rise {
+    from { opacity: 0; transform: translate3d(0, 14px, 0); }
+    to   { opacity: 1; transform: none; }
+}
+@keyframes bt-rule-in {
+    from { transform: scaleX(0); }
+    to   { transform: scaleX(1); }
+}
+@keyframes bt-fade {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+}
+html.bt-motion .bt-mast { animation: bt-fade 500ms ease both; }
+html.bt-motion .bt-mast-rule {
+    transform-origin: 0 50%;
+    animation: bt-rule-in 760ms cubic-bezier(0.22, 0.68, 0.32, 1) 60ms both;
+}
+html[dir="rtl"].bt-motion .bt-mast-rule { transform-origin: 100% 50%; }
+html.bt-motion .bt-wordmark { animation: bt-fade 640ms ease 40ms both; }
+html.bt-motion .bt-module-number { animation: bt-rise 620ms cubic-bezier(0.22, 0.68, 0.32, 1) both; }
+html.bt-motion .bt-hero-title { animation: bt-rise 720ms cubic-bezier(0.22, 0.68, 0.32, 1) 80ms both; }
+html.bt-motion .bt-hero-sub { animation: bt-rise 680ms cubic-bezier(0.22, 0.68, 0.32, 1) 170ms both; }
+html.bt-motion .bt-hero-meta { animation: bt-rise 600ms cubic-bezier(0.22, 0.68, 0.32, 1) 240ms both; }
+html.bt-motion .bt-hero-actions { animation: bt-rise 600ms cubic-bezier(0.22, 0.68, 0.32, 1) 300ms both; }
+html.bt-motion .bt-course-nav { animation: bt-fade 620ms ease 300ms both; }
+
+/* ---------- figures: the sheet plots itself ---------- */
+html.bt-motion .eng-fig[data-bt-plot] .file-caption {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+    transition: opacity 420ms ease, transform 420ms ease;
+}
+html.bt-motion .eng-fig.is-plotted .file-caption { opacity: 1; transform: none; }
+
+/* ---------- solution panels ---------- */
+html.bt-motion details[data-bt-open] { overflow: hidden; }
+
+/* ---------- answer feedback ---------- */
+@keyframes bt-pop {
+    0%   { transform: scale(1); }
+    38%  { transform: scale(1.016); }
+    100% { transform: scale(1); }
+}
+@keyframes bt-nudge {
+    0%, 100% { transform: translateX(0); }
+    28%      { transform: translateX(-3px); }
+    70%      { transform: translateX(3px); }
+}
+html.bt-motion .eng-opt.is-right,
+html.bt-motion .bt-opt[data-state="right"] { animation: bt-pop 400ms cubic-bezier(0.22, 0.68, 0.32, 1); }
+html.bt-motion .eng-opt.is-wrong,
+html.bt-motion .bt-opt[data-state="wrong"] { animation: bt-nudge 260ms ease; }
+html.bt-motion .bt-grade input[aria-invalid="false"] { animation: bt-pop 360ms cubic-bezier(0.22, 0.68, 0.32, 1); }
+
+/* ---------- hover polish ---------- */
+html.bt-motion .bt-pill,
+html.bt-motion .bt-cta { transition: color 160ms ease, border-color 160ms ease, background-color 160ms ease, transform 160ms ease; }
+html.bt-motion .bt-pill:hover { transform: translateY(-1px); }
+html.bt-motion .bt-cta:hover { transform: translateY(-1px); }
+
+/* ---------- static and print fallbacks ---------- */
+@media print {
+    [data-bt-in],
+    .eng-fig[data-bt-plot] .file-caption {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+        animation: none !important;
+    }
+    .bt-progress { display: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+    [data-bt-in],
+    .eng-fig[data-bt-plot] .file-caption {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+        animation: none !important;
+    }
+    .bt-progress { display: none !important; }
+}

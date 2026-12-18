@@ -502,3 +502,311 @@
         document.addEventListener('DOMContentLoaded', init);
     }
 })();
+
+/* =========================================================
+   Motion layer — reading-first animation for bintago
+   Opt-in: nothing happens when the reader prefers reduced motion,
+   when the browser lacks IntersectionObserver, or without JS. The
+   static page is unchanged in all three cases.
+   ========================================================= */
+(function () {
+    var root = document.documentElement;
+    var reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    if (!root || (reduce && reduce.matches)) return;
+    if (!('IntersectionObserver' in window) || !window.requestAnimationFrame) return;
+    if (!document.body) return;
+
+    var body = document.body;
+    root.classList.add('bt-motion');
+
+    /* ---------- reveal blocks on scroll ---------- */
+    var BLOCKS = [
+        '.file-group-label',
+        '.file-group-heading',
+        '.bt-lesson h3',
+        '.bt-lesson .file-paragraph',
+        '.file-group > .file-p',
+        '.file-callout',
+        '.file-steps',
+        '.file-numbered',
+        '.file-bullets',
+        '.bt-draw',
+        '.bt-mcq',
+        '.bt-grade',
+        '.bt-bom',
+        '.bt-gloss > div',
+        '.eng-q',
+        '.eng-index-link'
+    ].join(',');
+
+    var blocks = Array.prototype.slice.call(document.querySelectorAll(BLOCKS));
+    var pending = [];
+
+    function reveal(el) {
+        if (el.classList.contains('is-shown')) return;
+        el.classList.add('is-shown');
+        // belt and braces: once the fade has had time to finish, drop the
+        // hidden state for good so nothing can stay invisible
+        window.setTimeout(function () {
+            if (el.hasAttribute('data-bt-in')) el.removeAttribute('data-bt-in');
+        }, 1200);
+    }
+
+    var observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+            if (!entry.isIntersecting) return;
+            revealNow(entry.target);
+        });
+    }, { rootMargin: '0px 0px -6% 0px', threshold: 0.01 });
+
+    function revealNow(el, instant) {
+        if (instant) el.removeAttribute('data-bt-in');
+        reveal(el);
+        observer.unobserve(el);
+        var at = pending.indexOf(el);
+        if (at > -1) pending.splice(at, 1);
+    }
+
+    var fold = window.innerHeight * 0.92;
+    blocks.forEach(function (el) {
+        // Never hide what the reader is already looking at: the first
+        // screen is plain, motion starts below the fold.
+        var box = el.getBoundingClientRect();
+        if (box.top < fold) { el.classList.add('is-shown'); return; }
+        if (!el.parentNode) return;
+        // stagger siblings inside one section, capped so nothing waits long
+        var index = 0;
+        var sib = el.previousElementSibling;
+        while (sib) {
+            if (sib.hasAttribute('data-bt-in')) index += 1;
+            sib = sib.previousElementSibling;
+        }
+        el.style.setProperty('--bt-delay', Math.min(index * 45, 220) + 'ms');
+        el.setAttribute('data-bt-in', '');
+        pending.push(el);
+        observer.observe(el);
+    });
+
+    /* ---------- reading progress ---------- */
+    var bar = document.createElement('div');
+    bar.className = 'bt-progress';
+    bar.setAttribute('aria-hidden', 'true');
+    var barHost = document.querySelector('.file-card') || body;   // inherits the theme accent
+    barHost.appendChild(bar);
+
+    var ticking = false;
+    function paintProgress() {
+        ticking = false;
+        var doc = document.documentElement;
+        var max = doc.scrollHeight - window.innerHeight;
+        var y = window.pageYOffset || doc.scrollTop || 0;
+        var ratio = max > 40 ? Math.min(1, Math.max(0, y / max)) : 0;
+        bar.style.transform = 'scaleX(' + ratio + ')';
+        if (y > 24 && max > window.innerHeight * 0.7) bar.classList.add('is-live');
+        else bar.classList.remove('is-live');
+    }
+    function requestProgress() {
+        if (ticking) return;
+        ticking = true;
+        window.requestAnimationFrame(paintProgress);
+    }
+    window.addEventListener('scroll', requestProgress, { passive: true });
+    window.addEventListener('resize', requestProgress, { passive: true });
+    paintProgress();
+
+    /* ---------- figures plot themselves ---------- */
+    var PHASE = { f: 0, warm: 0, o: 1, m: 2, c: 3, g: 4, h: 5 };
+    var PHASE_START = [0, 90, 380, 520, 620, 700, 780];
+    var plotted = [];
+
+    function clearDash(el) {
+        el.style.strokeDasharray = '';
+        el.style.strokeDashoffset = '';
+    }
+
+    function plotFigure(fig) {
+        var svg = fig.querySelector('svg');
+        if (!svg) { fig.classList.add('is-plotted'); return; }
+        if (typeof svg.animate !== 'function') {   // no Web Animations: show it whole
+            fig.classList.add('is-plotted');
+            return;
+        }
+        try {
+        var nodes = Array.prototype.slice.call(
+            svg.querySelectorAll('path,line,polyline,polygon,circle,rect,ellipse,text')
+        );
+        if (!nodes.length) { fig.classList.add('is-plotted'); return; }
+        var scale = nodes.length > 40 ? 0.55 : 1;
+        var count = {};
+        var longest = 0;
+
+        nodes.forEach(function (el) {
+          try {
+            var tag = el.tagName.toLowerCase();
+            var cls = (el.getAttribute('class') || '').trim();
+            var phase = tag === 'text' ? 6 : (PHASE.hasOwnProperty(cls) ? PHASE[cls] : 1);
+            count[phase] = (count[phase] || 0) + 1;
+            var delay = (PHASE_START[phase] * scale) + Math.min((count[phase] - 1) * 14, 170);
+            var dashed = cls === 'h' || cls === 'c';
+            var drawable = !dashed && tag !== 'text' && tag !== 'g';
+            var length = 0;
+            if (drawable) {
+                try { length = el.getTotalLength(); } catch (e) { length = 0; }
+            }
+
+            if (drawable && length > 6) {
+                var dur = Math.min(Math.max(length * 3.2, 220), 700);
+                longest = Math.max(longest, delay + dur);
+                el.style.strokeDasharray = length + ' ' + length;
+                el.style.strokeDashoffset = length;
+                plotted.push(el);
+                var anim = el.animate(
+                    [{ strokeDashoffset: length }, { strokeDashoffset: 0 }],
+                    { duration: dur, delay: delay, easing: 'ease-in-out', fill: 'backwards' }
+                );
+                anim.onfinish = function () { clearDash(el); };
+            } else {
+                var fadeDur = tag === 'text' ? 320 : 260;
+                longest = Math.max(longest, delay + fadeDur);
+                el.animate(
+                    [{ opacity: 0 }, { opacity: 1 }],
+                    { duration: fadeDur, delay: delay, easing: 'ease-out', fill: 'backwards' }
+                );
+            }
+          } catch (err) {
+            clearDash(el);          // never leave a line half-drawn
+            el.style.opacity = '';
+          }
+        });
+
+        window.setTimeout(function () {
+            fig.classList.add('is-plotted');
+        }, Math.max(240, longest - 180));
+        } catch (e) {
+            fig.classList.add('is-plotted');
+        }
+    }
+
+    var figs = Array.prototype.slice.call(document.querySelectorAll('.eng-fig svg'));
+    var figPending = [];
+    var figObserver = null;
+    if (figs.length) {
+        figObserver = new IntersectionObserver(function (entries) {
+            entries.forEach(function (entry) {
+                if (!entry.isIntersecting) return;
+                var fig = entry.target.closest ? entry.target.closest('.eng-fig') : null;
+                figObserver.unobserve(entry.target);
+                if (!fig) return;
+                var at = figPending.indexOf(fig);
+                if (at > -1) figPending.splice(at, 1);
+                plotFigure(fig);
+            });
+        }, { rootMargin: '0px 0px -10% 0px', threshold: 0.15 });
+        figs.forEach(function (svg) {
+            var fig = svg.closest ? svg.closest('.eng-fig') : null;
+            if (!fig) return;
+            var box = fig.getBoundingClientRect();
+            if (box.top < window.innerHeight * 0.94 && box.bottom > 0) {
+                plotFigure(fig);   // already on screen: plot at once, no waiting
+                return;
+            }
+            fig.setAttribute('data-bt-plot', '');
+            figPending.push(fig);
+            figObserver.observe(svg);
+        });
+    }
+
+    /* ---------- safety net ----------
+       A fast flick can carry a block past the viewport between two
+       frames, so nothing is left invisible: whatever is at or above
+       the fold gets revealed on the next frame of scrolling. */
+    var sweepTicking = false;
+    function sweep() {
+        sweepTicking = false;
+        var limit = window.innerHeight * 0.98;
+        for (var i = pending.length - 1; i >= 0; i--) {
+            var el = pending[i];
+            if (!el.isConnected) { pending.splice(i, 1); observer.unobserve(el); continue; }
+            var box = el.getBoundingClientRect();
+            // already scrolled past: show it at once, no half-played fade
+            if (box.top < limit) revealNow(el, box.bottom < 0);
+        }
+        for (var j = figPending.length - 1; j >= 0; j--) {
+            var fig = figPending[j];
+            var box = fig.getBoundingClientRect();
+            if (box.top >= window.innerHeight) continue;
+            figPending.splice(j, 1);
+            if (figObserver) figObserver.unobserve(fig.querySelector('svg') || fig);
+            if (box.bottom < 0) fig.classList.add('is-plotted');   // scrolled past: show it complete
+            else plotFigure(fig);
+        }
+    }
+    function onSweepScroll() {
+        if (sweepTicking) return;
+        sweepTicking = true;
+        window.requestAnimationFrame(sweep);
+    }
+    window.addEventListener('scroll', onSweepScroll, { passive: true });
+
+    /* ---------- solution panels open smoothly ---------- */
+    Array.prototype.slice.call(document.querySelectorAll('details')).forEach(function (d) {
+        var summary = d.querySelector('summary');
+        if (!summary || summary.parentNode !== d) return;
+        d.setAttribute('data-bt-open', '');
+        var busy = false;
+        summary.addEventListener('click', function (event) {
+            if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+            event.preventDefault();
+            if (busy) return;
+            busy = true;
+            var opening = !d.open;
+            var from = d.getBoundingClientRect().height;
+            var to;
+            if (opening) {
+                d.open = true;
+                to = d.getBoundingClientRect().height;
+            } else {
+                d.open = false;
+                to = d.getBoundingClientRect().height;   // closed height, measured without painting
+                d.open = true;
+            }
+            var anim = d.animate(
+                [{ height: from + 'px' }, { height: to + 'px' }],
+                { duration: 300, easing: 'cubic-bezier(.22,.68,.32,1)' }
+            );
+            function finish() {
+                busy = false;
+                d.style.height = '';
+                if (!opening) d.open = false;
+                anim.onfinish = anim.oncancel = null;
+            }
+            anim.onfinish = finish;
+            anim.oncancel = finish;
+        });
+    });
+
+    /* ---------- reduced motion turned on mid-session ---------- */
+    function settle() {
+        root.classList.remove('bt-motion');
+        bar.remove();
+        Array.prototype.forEach.call(document.querySelectorAll('[data-bt-in]'), function (el) {
+            el.classList.add('is-shown');
+        });
+        Array.prototype.forEach.call(document.querySelectorAll('.eng-fig'), function (fig) {
+            fig.classList.add('is-plotted');
+        });
+        plotted.forEach(function (el) {
+            try { el.getAnimations().forEach(function (a) { a.cancel(); }); } catch (e) {}
+            clearDash(el);
+        });
+        Array.prototype.forEach.call(document.querySelectorAll('details'), function (d) {
+            d.style.height = '';
+        });
+        if (observer) observer.disconnect();
+    }
+    if (reduce && reduce.addEventListener) {
+        reduce.addEventListener('change', function (event) {
+            if (event.matches) settle();
+        });
+    }
+})();
