@@ -21,3 +21,4 @@
 .bt-lesson .file-steps{margin-block:1rem}
 
 [data-lang="en"] .bt-gloss dd span[lang="ar"]{display:none}
+.bt-fer-course{margin-block:1rem;padding:1.15rem;border:1px solid var(--bt-rule);border-inline-start:4px solid var(--bt-accent);border-radius:12px;background:var(--bt-wash)}.bt-fer-course .bt-cta{display:inline-flex;min-height:42px;align-items:center}
