@@ -1,0 +1,49 @@
+/* FER 051 course pages. Uses the shared bintago paper/ink/accent tokens. */
+.fer-page{max-width:1100px;margin-inline:auto;padding:clamp(1rem,3vw,2rem)}
+.fer-intro{padding-block:clamp(1.4rem,4vw,3rem);max-width:76ch}
+.fer-intro h1{font-size:clamp(2rem,5vw,3.6rem);line-height:1.15;margin:.35rem 0 1rem;color:var(--bt-ink)}
+.fer-intro p{line-height:1.85;color:var(--bt-ink-2)}
+.fer-meta{display:flex;flex-wrap:wrap;gap:.5rem;margin-block:1rem}
+.fer-meta span{border:1px solid var(--bt-rule);border-radius:999px;padding:.35rem .7rem;background:var(--bt-paper)}
+.fer-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:1rem;margin-block:1.2rem}
+.fer-card{border:1px solid var(--bt-rule);border-radius:14px;padding:1rem;background:var(--bt-paper);min-width:0}
+.fer-card h2,.fer-card h3{margin-block:.2rem .55rem;line-height:1.5;color:var(--bt-ink)}
+.fer-card p{line-height:1.75;color:var(--bt-ink-2)}
+.fer-card a,.fer-page a{color:var(--bt-accent)}
+.fer-lecture{display:grid;grid-template-columns:auto 1fr;gap:.85rem;align-items:start}
+.fer-lecture .fer-num{font-size:1.25rem;font-weight:750;color:var(--bt-accent);min-width:2.4rem}
+.fer-links{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.8rem}
+.fer-links .bt-pill{white-space:normal;text-align:center}
+.fer-chapter-nav{margin-block:1rem}
+.fer-section{margin-block:1.6rem}
+.fer-section>h2{font-size:clamp(1.35rem,3vw,2rem);line-height:1.4;border-bottom:1px solid var(--bt-rule);padding-bottom:.45rem}
+.fer-section p,.fer-section li{line-height:1.85;max-width:78ch}
+.fer-figure{border:1px solid var(--bt-rule);border-radius:14px;background:var(--bt-paper);padding:clamp(.6rem,2vw,1.2rem);margin-block:1rem;overflow:hidden}
+.fer-figure svg{display:block;width:100%;height:auto;max-height:420px}
+.fer-figure svg text{font-family:inherit;fill:var(--bt-ink);font-size:13px}
+.fer-figure .edge{fill:none;stroke:var(--bt-ink);stroke-width:3;stroke-linejoin:round}
+.fer-figure .thin{fill:none;stroke:var(--bt-ink-2);stroke-width:1.5}
+.fer-figure .project{fill:none;stroke:var(--bt-accent);stroke-width:1.3;stroke-dasharray:7 5}
+.fer-figure .hidden{fill:none;stroke:var(--bt-ink-2);stroke-width:1.5;stroke-dasharray:5 5}
+.fer-figure .axis{fill:none;stroke:var(--bt-accent);stroke-width:1.3;stroke-dasharray:12 4 2 4}
+.fer-figure .cut{fill:none;stroke:var(--bt-brass);stroke-width:4;stroke-dasharray:18 5 4 5}
+.fer-figure .hatch{stroke:var(--bt-ink-2);stroke-width:1.1}
+.fer-caption{font-size:.9rem;color:var(--bt-ink-2);margin:.5rem 0 0}
+.fer-source-list{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:.65rem}
+.fer-source{display:flex;gap:.5rem;justify-content:space-between;align-items:baseline;border-bottom:1px solid var(--bt-rule);padding:.55rem .2rem;min-width:0}
+.fer-source a{overflow-wrap:anywhere}
+.fer-source span{color:var(--bt-ink-2);font-size:.85rem;white-space:nowrap}
+.fer-material-group{margin-block:1.4rem}
+.fer-step-list{counter-reset:fer-step;list-style:none;padding:0;display:grid;gap:.7rem}
+.fer-step-list li{counter-increment:fer-step;border-inline-start:2px solid var(--bt-accent);padding:.4rem .8rem}
+.fer-step-list li::before{content:counter(fer-step) ". ";font-weight:750;color:var(--bt-accent)}
+.fer-note{margin-block:1rem}
+@media(max-width:600px){.fer-page{padding:.85rem}.fer-source{display:grid;gap:.15rem}.fer-source span{white-space:normal}.fer-lecture{grid-template-columns:2rem 1fr}}
+
+.fer-en{display:none}html[data-lang="en"] .fer-ar{display:none}html[data-lang="en"] .fer-en{display:inline}.fer-intro h1{line-height:1.35}.fer-card .bt-pill{display:inline-flex;align-items:center;min-height:38px;padding:.3rem .7rem;border:1px solid var(--bt-rule);border-radius:999px;text-decoration:none}
+.fer-page a.bt-cta{color:#fff}.fer-page a.bt-cta.is-quiet{color:var(--bt-accent)}
+.fer-transcript-slide{margin-block:1rem;padding:1rem;border:1px solid var(--bt-rule);border-radius:12px;background:var(--bt-paper)}.fer-transcript-slide h3{margin-block:0 .55rem;color:var(--bt-accent)}.fer-transcript-slide pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.9;font:inherit;unicode-bidi:plaintext;direction:auto;color:var(--bt-ink)}
+/* Keep the course masthead readable during page-load motion. */
+.fer-page .bt-wordmark{color:var(--bt-ink);font-weight:750;opacity:1}
+.fer-page .bt-course-nav .bt-pill{color:var(--bt-ink);border-color:var(--bt-rule);opacity:1}
+html.bt-motion .fer-page .bt-mast,html.bt-motion .fer-page .bt-course-nav,html.bt-motion .fer-page .bt-wordmark,html.bt-motion .fer-page .bt-module-number{animation:none!important;opacity:1!important;transform:none!important}
