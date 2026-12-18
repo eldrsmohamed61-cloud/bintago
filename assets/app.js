@@ -1784,7 +1784,7 @@ window.BT_SUPABASE = {
 
         paint();
         if (!history.length) {
-            addBot(t('intro'));
+            addBot(t('intro'), true);
         }
     }
 
@@ -1811,6 +1811,7 @@ window.BT_SUPABASE = {
             })(chips[i]);
         }
         if (history.length) {
+            if (history[0] && history[0].intro) history[0].content = t('intro');
             els.log.innerHTML = '';
             for (var h = 0; h < history.length; h++) render(history[h].role, history[h].content);
         }
@@ -1834,8 +1835,8 @@ window.BT_SUPABASE = {
         return div;
     }
 
-    function addBot(content) {
-        history.push({ role: 'assistant', content: content });
+    function addBot(content, isIntro) {
+        history.push({ role: 'assistant', content: content, intro: !!isIntro });
         trim();
         return render('assistant', content);
     }
