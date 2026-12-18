@@ -1949,6 +1949,17 @@ window.BT_SUPABASE = {
             nav.appendChild(a);
         }
     }
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add);
-    else add();
+    function relabel() {
+        var lang = document.documentElement.getAttribute('data-lang') === 'en' ? 'en' : 'ar';
+        var links = document.querySelectorAll('nav.bt-course-nav a[href$="announcements.html"]');
+        for (var i = 0; i < links.length; i++) {
+            links[i].textContent = lang === 'en' ? 'Announcements' : 'الإعلانات';
+        }
+    }
+    function start() { add(); relabel(); }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+    try {
+        new MutationObserver(relabel).observe(document.documentElement, { attributes: true, attributeFilter: ['data-lang'] });
+    } catch (e) { /* older browsers keep the first label */ }
 })();
