@@ -810,3 +810,739 @@
         });
     }
 })();
+
+/* bintago accounts: the Supabase project behind sign-in and progress.
+   The publishable key is meant to sit in the page: it only reaches what the
+   database policies allow, and every table is behind row level security. */
+window.BT_SUPABASE = {
+    url: "https://rfiqqgaefqtrhsxmmvfc.supabase.co",
+    key: "sb_publishable_9fDTNF5gi9-62rz8Yo_0Lw_vdbSv-wm"
+};
+
+/* bintago accounts: email sign-in, reading progress, quiz attempts and the
+   owner's dashboard. Additive: with no config, or without JS, every page stays
+   exactly the static page it was. */
+(function () {
+    'use strict';
+
+    /* the account styles travel with the script, so no page needs a new link */
+    (function injectCss() {
+        if (document.querySelector('link[data-bt-auth]')) return;
+        var tag = document.querySelector('script[src*="assets/app.js"]');
+        var base = tag ? tag.src.replace(/assets\/app\.js.*$/, '') : '';
+        var link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = base + 'assets/auth.css';
+        link.setAttribute('data-bt-auth', '');
+        document.head.appendChild(link);
+    })();
+
+    var CFG = window.BT_SUPABASE || {};
+    var LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js';
+    var CHAPTERS = 19;
+
+    var PAGES = [
+        { slug: 'basics', dir: true, href: 'basics/', ar: '1. الأساسيات', en: '1. Basics' },
+        { slug: 'constructions', href: 'constructions.html', ar: '2. الإنشاءات الهندسية', en: '2. Geometric constructions' },
+        { slug: 'projection', dir: true, href: 'projection/', ar: '3. المساقط الأولى والثالثة', en: '3. First- and third-angle views' },
+        { slug: 'auxiliary', href: 'auxiliary.html', ar: '4. المساقط المساعدة', en: '4. Auxiliary views' },
+        { slug: 'third-view', href: 'third-view.html', ar: '5. استنتاج المسقط الثالث', en: '5. The missing third view' },
+        { slug: 'sections', dir: true, href: 'sections/', ar: '6. القطاعات', en: '6. Sections' },
+        { slug: 'tolerances', href: 'tolerances.html', ar: '7. الأبعاد والتفاوتات', en: '7. Dimensioning and tolerances' },
+        { slug: 'pictorial', href: 'pictorial.html', ar: '8. الأيزومترك والمنظور والظل', en: '8. Isometric and pictorial' },
+        { slug: 'descriptive', href: 'descriptive.html', ar: '9. الهندسة الوصفية', en: '9. Descriptive geometry' },
+        { slug: 'solids', href: 'solids.html', ar: '10. مساقط المجسمات', en: '10. Solid projections' },
+        { slug: 'operations', href: 'operations.html', ar: '11. العمليات الهندسية', en: '11. Geometric operations' },
+        { slug: 'fasteners', href: 'fasteners.html', ar: '12. القلاووظ والمثبتات', en: '12. Threads and fasteners' },
+        { slug: 'mechanisms', href: 'mechanisms.html', ar: '13. التروس والكامات والسيور', en: '13. Gears, cams and belts' },
+        { slug: 'steel', href: 'steel.html', ar: '14. رسم المنشآت المعدنية', en: '14. Steel structures' },
+        { slug: 'assembly', href: 'assembly.html', ar: '15. رسومات التصنيع والتجميع', en: '15. Working and assembly drawings' },
+        { slug: 'cad', href: 'cad.html', ar: '16. مدخل للرسم بالحاسوب CAD', en: '16. Introduction to CAD' },
+        { slug: 'glossary', href: 'glossary.html', ar: '17. المسرد', en: '17. Glossary' },
+        { slug: 'practice', dir: true, href: 'practice/', ar: 'الاختبار', en: 'Quiz' },
+        { slug: 'studio', href: 'studio.html', ar: 'المشروع', en: 'Capstone' }
+    ];
+
+    var client = null;
+    var session = null;
+    var profile = null;
+    var adminFlag = false;
+    var libPromise = null;
+
+    /* ---------------- language ---------------- */
+    function lang() {
+        return document.documentElement.getAttribute('data-lang') === 'en' ? 'en' : 'ar';
+    }
+    function t(ar, en) {
+        return lang() === 'en' ? en : ar;
+    }
+    function locale() {
+        return lang() === 'en' ? 'en-GB' : 'ar-EG';
+    }
+    function pageLabel(slug) {
+        for (var i = 0; i < PAGES.length; i++) {
+            if (PAGES[i].slug === slug) return lang() === 'en' ? PAGES[i].en : PAGES[i].ar;
+        }
+        return slug;
+    }
+    function hrefTo(slug) {
+        var here = pageSlug();
+        var prefix = '';
+        for (var i = 0; i < PAGES.length; i++) {
+            if (PAGES[i].slug === here && PAGES[i].dir) { prefix = '../'; break; }
+        }
+        for (var j = 0; j < PAGES.length; j++) {
+            if (PAGES[j].slug === slug) return prefix + PAGES[j].href;
+        }
+        return prefix;
+    }
+
+    function pageSlug() {
+        var path = location.pathname.replace(/\/index\.html$/, '/');
+        var parts = path.split('/').filter(Boolean);
+        if (!parts.length) return 'index';
+        var last = parts[parts.length - 1];
+        if (/\.html$/.test(last)) return last.replace(/\.html$/, '');
+        if (parts.length === 1) {
+            for (var i = 0; i < PAGES.length; i++) {
+                if (PAGES[i].slug === last && PAGES[i].dir) return last;
+            }
+            return 'index';
+        }
+        return last;
+    }
+    function isContentPage(slug) {
+        if (!slug || slug === 'index' || slug === 'account' || slug === 'admin') return false;
+        for (var i = 0; i < PAGES.length; i++) if (PAGES[i].slug === slug) return true;
+        return true;
+    }
+
+    /* ---------------- supabase ---------------- */
+    function lib() {
+        if (libPromise) return libPromise;
+        libPromise = new Promise(function (resolve) {
+            if (!CFG.url || !CFG.key) { resolve(null); return; }
+            if (window.supabase && window.supabase.createClient) {
+                resolve(window.supabase.createClient(CFG.url, CFG.key));
+                return;
+            }
+            var s = document.createElement('script');
+            s.src = LIB;
+            s.async = true;
+            s.onload = function () {
+                try { resolve(window.supabase.createClient(CFG.url, CFG.key)); }
+                catch (e) { resolve(null); }
+            };
+            s.onerror = function () { resolve(null); };
+            document.head.appendChild(s);
+        });
+        return libPromise;
+    }
+
+    function boot() {
+        return lib().then(function (c) {
+            client = c;
+            if (!c) return null;
+            return c.auth.getSession().then(function (res) {
+                session = res && res.data ? res.data.session : null;
+                c.auth.onAuthStateChange(function (_evt, s) {
+                    session = s;
+                    refreshProfile().then(function () {
+                        paintChip();
+                        if (document.getElementById('bt-account')) renderAccount();
+                        if (document.getElementById('bt-admin')) renderAdmin();
+                    });
+                });
+                return refreshProfile();
+            });
+        });
+    }
+
+    function refreshProfile() {
+        if (!client || !session || !session.user) {
+            profile = null;
+            adminFlag = false;
+            return Promise.resolve(null);
+        }
+        return client.from('profiles')
+            .select('id,email,display_name,role')
+            .eq('id', session.user.id)
+            .maybeSingle()
+            .then(function (res) {
+                profile = res && res.data ? res.data : null;
+                if (!profile) {
+                    profile = {
+                        id: session.user.id,
+                        email: session.user.email,
+                        display_name: (session.user.email || '').split('@')[0],
+                        role: 'student'
+                    };
+                }
+                return client.rpc('is_admin');
+            })
+            .then(function (res) {
+                adminFlag = !!(res && res.data === true);
+                return profile;
+            })
+            .catch(function () { return profile; });
+    }
+
+    function displayName() {
+        if (profile && profile.display_name) return profile.display_name;
+        if (session && session.user && session.user.email) return session.user.email.split('@')[0];
+        return '';
+    }
+    function email() {
+        if (profile && profile.email) return profile.email;
+        return (session && session.user && session.user.email) || '';
+    }
+
+    /* ---------------- masthead chip ---------------- */
+    function paintChip() {
+        var tools = document.querySelector('.bt-tools');
+        if (!tools) return;
+        var chip = tools.querySelector('.bt-account');
+        var here = pageSlug();
+        var target = (here === 'account' || here === 'admin' ? '' : '') + 'account.html';
+        if (here === 'basics' || here === 'projection' || here === 'sections' ||
+            here === 'dimensions' || here === 'intersections' || here === 'isometric' ||
+            here === 'practice') {
+            target = '../account.html';
+        }
+        if (!chip) {
+            chip = document.createElement('a');
+            chip.className = 'bt-tool bt-account';
+            tools.appendChild(chip);
+        }
+        chip.setAttribute('href', target);
+        if (session) {
+            var name = displayName();
+            var initial = (name || '?').trim().charAt(0);
+            chip.innerHTML = '';
+            var dot = document.createElement('span');
+            dot.className = 'bt-account-dot';
+            dot.setAttribute('aria-hidden', 'true');
+            dot.textContent = initial;
+            var label = document.createElement('span');
+            label.className = 'bt-tool-text bt-account-name';
+            label.textContent = name;
+            chip.appendChild(dot);
+            chip.appendChild(label);
+            chip.setAttribute('title', t('حسابي', 'My account'));
+            chip.setAttribute('aria-label', t('حسابي', 'My account'));
+        } else {
+            chip.innerHTML = '';
+            var txt = document.createElement('span');
+            txt.className = 'bt-tool-text';
+            txt.textContent = t('دخول', 'Sign in');
+            chip.appendChild(txt);
+            chip.setAttribute('title', t('دخول الطلبة', 'Student sign-in'));
+            chip.setAttribute('aria-label', t('دخول الطلبة', 'Student sign-in'));
+        }
+    }
+
+    /* ---------------- progress + attempts ---------------- */
+    function trackReading() {
+        var slug = pageSlug();
+        if (!client || !session || !isContentPage(slug)) return;
+
+        var half = false;
+        var done = false;
+        var tall = false;
+
+        function record(percent, completed) {
+            client.rpc('record_visit', {
+                p_page: slug,
+                p_percent: percent,
+                p_completed: completed,
+                p_count_visit: false
+            }).then(function () {}, function () {});
+        }
+
+        client.rpc('record_visit', {
+            p_page: slug,
+            p_percent: 0,
+            p_completed: false,
+            p_count_visit: true
+        }).then(function () {}, function () {});
+
+        function check() {
+            var doc = document.documentElement;
+            var max = doc.scrollHeight - window.innerHeight;
+            if (max < 240) {
+                if (tall) return;
+                tall = true;
+                window.setTimeout(function () {
+                    if (!done) { done = true; record(90, true); }
+                }, 12000);
+                return;
+            }
+            var pct = Math.round((window.scrollY / max) * 100);
+            if (!half && pct >= 45) { half = true; record(45, false); }
+            if (!done && pct >= 88) { done = true; record(90, true); }
+        }
+
+        var ticking = false;
+        window.addEventListener('scroll', function () {
+            if (ticking) return;
+            ticking = true;
+            window.requestAnimationFrame(function () { ticking = false; check(); });
+        }, { passive: true });
+        check();
+    }
+
+    document.addEventListener('bt:grade', function (ev) {
+        if (!client || !session) return;
+        var d = ev.detail || {};
+        var slug = pageSlug();
+        if (!isContentPage(slug)) return;
+        client.rpc('record_attempt', {
+            p_page: slug,
+            p_kind: String(d.kind || 'item'),
+            p_item: String(d.item || ''),
+            p_correct: !!d.correct,
+            p_score: d.score === undefined || d.score === null ? null : d.score,
+            p_total: d.total === undefined || d.total === null ? null : d.total
+        }).then(function () {}, function () {});
+    });
+
+    /* ---------------- helpers ---------------- */
+    function esc(v) {
+        return String(v == null ? '' : v)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+    function fmtDate(iso) {
+        if (!iso) return '—';
+        var d = new Date(iso);
+        if (isNaN(d.getTime())) return '—';
+        return d.toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
+    }
+    function fmtWhen(iso) {
+        if (!iso) return '—';
+        var d = new Date(iso);
+        if (isNaN(d.getTime())) return '—';
+        var diff = (Date.now() - d.getTime()) / 1000;
+        if (diff < 60) return t('دلوقتي', 'just now');
+        if (diff < 3600) {
+            var m = Math.round(diff / 60);
+            return t('من ' + m + ' دقيقة', m + ' min ago');
+        }
+        if (diff < 86400) {
+            var h = Math.round(diff / 3600);
+            return t('من ' + h + ' ساعة', h + ' h ago');
+        }
+        if (diff < 86400 * 7) {
+            var dd = Math.round(diff / 86400);
+            return t('من ' + dd + ' يوم', dd + ' d ago');
+        }
+        return fmtDate(iso);
+    }
+    function pct(part, whole) {
+        if (!whole) return 0;
+        return Math.round((part / whole) * 100);
+    }
+    function errorText(err) {
+        var m = (err && (err.message || err.error_description || err.msg)) || '';
+        var low = m.toLowerCase();
+        if (low.indexOf('invalid login credentials') > -1) return t('الإيميل أو الباسورد غلط.', 'Wrong email or password.');
+        if (low.indexOf('email not confirmed') > -1) return t('الإيميل مش متأكد.', 'This email is not confirmed.');
+        if (low.indexOf('already registered') > -1 || low.indexOf('already been registered') > -1) return t('الإيميل ده معمول له حساب قبل كده. جرّب تدخل.', 'That email already has an account. Try signing in.');
+        if (low.indexOf('at least 6 characters') > -1) return t('الباسورد لازم ٦ حروف على الأقل.', 'The password needs at least 6 characters.');
+        if (low.indexOf('invalid format') > -1 || low.indexOf('unable to validate email') > -1) return t('شكل الإيميل مش صح.', 'That email address looks wrong.');
+        if (low.indexOf('rate limit') > -1 || low.indexOf('after') > -1 && low.indexOf('seconds') > -1) return t('محاولات كتير في وقت قصير. استنى دقيقة وجرّب تاني.', 'Too many tries in a short time. Wait a minute and try again.');
+        if (low.indexOf('signups not allowed') > -1) return t('التسجيل مقفول دلوقتي.', 'Sign-ups are closed right now.');
+        return m || t('حصلت مشكلة. جرّب تاني.', 'Something went wrong. Try again.');
+    }
+
+    /* ---------------- account page ---------------- */
+    function renderAccount() {
+        var root = document.getElementById('bt-account');
+        if (!root) return;
+        if (!CFG.url || !CFG.key) {
+            root.innerHTML = '<div class="bt-auth-card is-narrow"><p>' +
+                esc(t('الحساب لسه مش متفعّل على الموقع.', 'Accounts are not switched on yet.')) + '</p></div>';
+            return;
+        }
+        if (!client) {
+            root.innerHTML = '<p class="bt-loading">' + esc(t('بيحمّل…', 'Loading…')) + '</p>';
+            return;
+        }
+        if (!session) { renderSignIn(root); return; }
+        renderStudent(root);
+    }
+
+    function renderSignIn(root) {
+        var mode = root.getAttribute('data-mode') === 'signup' ? 'signup' : 'signin';
+        var isUp = mode === 'signup';
+        root.innerHTML =
+            '<div class="bt-auth-wrap">' +
+              '<div class="bt-auth-card is-narrow">' +
+                '<div class="bt-auth-tabs" role="tablist">' +
+                  '<button type="button" class="bt-auth-tab" role="tab" data-mode="signin" aria-selected="' + (!isUp) + '">' + esc(t('دخول', 'Sign in')) + '</button>' +
+                  '<button type="button" class="bt-auth-tab" role="tab" data-mode="signup" aria-selected="' + isUp + '">' + esc(t('حساب جديد', 'Create account')) + '</button>' +
+                '</div>' +
+                '<form class="bt-auth-form" novalidate>' +
+                  (isUp ? '<div class="bt-field"><label for="bt-name">' + esc(t('اسمك', 'Your name')) + '</label><input id="bt-name" name="name" type="text" autocomplete="name" required></div>' : '') +
+                  '<div class="bt-field"><label for="bt-email">' + esc(t('الإيميل', 'Email')) + '</label><input id="bt-email" name="email" type="email" autocomplete="email" inputmode="email" required></div>' +
+                  '<div class="bt-field"><label for="bt-pass">' + esc(t('الباسورد', 'Password')) + '</label><input id="bt-pass" name="password" type="password" autocomplete="' + (isUp ? 'new-password' : 'current-password') + '" minlength="6" required></div>' +
+                  '<button type="submit" class="bt-auth-submit">' + esc(isUp ? t('اعمل الحساب', 'Create account') : t('دخول', 'Sign in')) + '</button>' +
+                '</form>' +
+                '<p class="bt-auth-msg" role="status" aria-live="polite"></p>' +
+                '<p class="bt-auth-note">' + esc(isUp
+                    ? t('الحساب بيحفظ تقدّمك في كل فصل ونتايج تمارينك، وبس. مفيش إيميلات تانية هتوصلك.', 'Your account keeps your progress in every chapter and your exercise results, nothing else. No other email is sent.')
+                    : t('سجّل دخولك عشان تكمّل من المكان اللي وقفت فيه وتشوف تقدّمك.', 'Sign in to pick up where you stopped and see your progress.')) + '</p>' +
+              '</div>' +
+            '</div>';
+
+        var tabs = root.querySelectorAll('.bt-auth-tab');
+        Array.prototype.forEach.call(tabs, function (b) {
+            b.addEventListener('click', function () {
+                root.setAttribute('data-mode', b.getAttribute('data-mode'));
+                renderSignIn(root);
+            });
+        });
+
+        var form = root.querySelector('form');
+        var msg = root.querySelector('.bt-auth-msg');
+        form.addEventListener('submit', function (ev) {
+            ev.preventDefault();
+            var mail = (form.email.value || '').trim();
+            var pass = form.password.value || '';
+            var name = isUp && form.name ? (form.name.value || '').trim() : '';
+            if (!mail || mail.indexOf('@') < 1) {
+                msg.setAttribute('data-tone', 'bad');
+                msg.textContent = t('اكتب إيميل صح.', 'Enter a valid email.');
+                return;
+            }
+            if (pass.length < 6) {
+                msg.setAttribute('data-tone', 'bad');
+                msg.textContent = t('الباسورد لازم ٦ حروف على الأقل.', 'The password needs at least 6 characters.');
+                return;
+            }
+            var btn = form.querySelector('button[type=submit]');
+            btn.disabled = true;
+            msg.removeAttribute('data-tone');
+            msg.textContent = t('لحظة…', 'One moment…');
+
+            var work = isUp
+                ? client.auth.signUp({ email: mail, password: pass, options: { data: { display_name: name || mail.split('@')[0] } } })
+                : client.auth.signInWithPassword({ email: mail, password: pass });
+
+            work.then(function (res) {
+                if (res.error) throw res.error;
+                if (isUp && res.data && !res.data.session) {
+                    msg.setAttribute('data-tone', 'good');
+                    msg.textContent = t('الحساب اتعمل. سجّل دخولك.', 'Account created. Sign in now.');
+                    root.setAttribute('data-mode', 'signin');
+                    renderSignIn(root);
+                    return;
+                }
+                return boot().then(function () {
+                    if (document.getElementById('bt-admin')) renderAdmin();
+                    if (document.getElementById('bt-account')) renderAccount();
+                });
+            }).catch(function (err) {
+                btn.disabled = false;
+                msg.setAttribute('data-tone', 'bad');
+                msg.textContent = errorText(err);
+            });
+        });
+    }
+
+    function renderStudent(root) {
+        root.innerHTML = '<div class="bt-auth-wrap"><p class="bt-loading">' + esc(t('بيحمّل تقدّمك…', 'Loading your progress…')) + '</p></div>';
+
+        Promise.all([
+            client.from('progress').select('page,percent,completed,visits,last_seen').eq('user_id', session.user.id).limit(500),
+            client.from('attempts').select('page,kind,item,correct,created_at').eq('user_id', session.user.id).order('created_at', { ascending: false }).limit(1000)
+        ]).then(function (out) {
+            var rows = (out[0] && out[0].data) || [];
+            var tries = (out[1] && out[1].data) || [];
+            var byPage = {};
+            rows.forEach(function (r) { byPage[r.page] = r; });
+
+            var completed = 0;
+            PAGES.forEach(function (p) { if (byPage[p.slug] && byPage[p.slug].completed) completed += 1; });
+            var right = tries.filter(function (a) { return a.correct; }).length;
+            var accuracy = tries.length ? pct(right, tries.length) : 0;
+            var lastSeen = rows.reduce(function (acc, r) {
+                return !acc || (r.last_seen && r.last_seen > acc) ? r.last_seen : acc;
+            }, null);
+
+            var html = '<div class="bt-auth-wrap">';
+            html += '<div class="bt-auth-card">' +
+                '<h2>' + esc(t('أهلاً، ', 'Hello, ') + displayName()) + '</h2>' +
+                '<p>' + esc(email()) + '</p>' +
+                '<div class="bt-auth-actions" style="display:flex;gap:10px;flex-wrap:wrap">' +
+                  (adminFlag ? '<a class="bt-auth-submit" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none" href="admin.html">' + esc(t('لوحة المتابعة', 'Dashboard')) + '</a>' : '') +
+                  '<button type="button" class="bt-auth-tab" data-signout style="border:1px solid var(--bt-rule)">' + esc(t('خروج', 'Sign out')) + '</button>' +
+                '</div>' +
+            '</div>';
+
+            html += '<div class="bt-stats">' +
+                stat('<span dir="ltr">' + completed + ' / ' + CHAPTERS + '</span>', t('فصول خلّصتها', 'Chapters finished'), true) +
+                stat(tries.length ? accuracy + '%' : '—', t('دقة إجاباتك', 'Answer accuracy')) +
+                stat(String(tries.length), t('محاولات', 'Answers graded')) +
+                stat(lastSeen ? fmtWhen(lastSeen) : '—', t('آخر نشاط', 'Last activity')) +
+            '</div>';
+
+            html += '<div class="bt-auth-card">' +
+                '<h2>' + esc(t('تقدّمك فصل فصل', 'Progress chapter by chapter')) + '</h2>' +
+                '<div class="bt-progress-list">';
+            PAGES.forEach(function (p) {
+                var row = byPage[p.slug];
+                var pageTries = tries.filter(function (a) { return a.page === p.slug; });
+                var pageRight = pageTries.filter(function (a) { return a.correct; }).length;
+                var state = row && row.completed ? 'done' : (row ? 'started' : '');
+                var badge = state === 'done' ? t('خلصته', 'Finished')
+                    : state === 'started' ? t('بدأته', 'Started')
+                    : t('لسه', 'Not yet');
+                var score = pageTries.length
+                    ? pct(pageRight, pageTries.length) + '%'
+                    : '—';
+                html += '<div class="bt-progress-row">' +
+                    '<a href="' + esc(hrefTo(p.slug)) + '">' + esc(lang() === 'en' ? p.en : p.ar) + '</a>' +
+                    '<span class="bt-badge" data-state="' + state + '">' + esc(badge) + '</span>' +
+                    '<span class="bt-progress-score">' + esc(score) + '</span>' +
+                '</div>';
+            });
+            html += '</div></div></div>';
+
+            root.innerHTML = html;
+            var out = root.querySelector('[data-signout]');
+            if (out) {
+                out.addEventListener('click', function () {
+                    out.disabled = true;
+                    client.auth.signOut().then(function () {
+                        session = null; profile = null; adminFlag = false;
+                        paintChip();
+                        renderAccount();
+                    });
+                });
+            }
+        }).catch(function () {
+            root.innerHTML = '<div class="bt-auth-card is-narrow"><p>' +
+                esc(t('مش قادر أجيب تقدّمك دلوقتي. حدّث الصفحة وجرّب تاني.', 'Could not load your progress. Refresh and try again.')) + '</p></div>';
+        });
+    }
+
+    function stat(value, label, raw) {
+        var v = raw ? value : esc(value);
+        return '<div class="bt-stat"><span class="bt-stat-value">' + v + '</span><span class="bt-stat-label">' + esc(label) + '</span></div>';
+    }
+
+    /* ---------------- admin dashboard ---------------- */
+    function renderAdmin() {
+        var root = document.getElementById('bt-admin');
+        if (!root) return;
+        if (!CFG.url || !CFG.key || !client) {
+            root.innerHTML = '<p class="bt-loading">' + esc(t('بيحمّل…', 'Loading…')) + '</p>';
+            return;
+        }
+        if (!session) {
+            root.innerHTML = '<div class="bt-auth-card is-narrow"><h2>' + esc(t('الصفحة دي للمالك', 'Owner only')) + '</h2>' +
+                '<p>' + esc(t('سجّل دخولك بحساب المالك عشان تشوف متابعة الطلبة.', 'Sign in with the owner account to see student activity.')) + '</p>' +
+                '<p><a class="bt-auth-submit" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none" href="account.html">' + esc(t('دخول', 'Sign in')) + '</a></p></div>';
+            return;
+        }
+        if (!adminFlag) {
+            root.innerHTML = '<div class="bt-auth-card is-narrow"><h2>' + esc(t('الصفحة دي للمالك', 'Owner only')) + '</h2>' +
+                '<p>' + esc(t('الحساب اللي داخل مش حساب مالك.', 'This account is not the owner.')) + '</p></div>';
+            return;
+        }
+        root.innerHTML = '<p class="bt-loading">' + esc(t('بيجمع الأرقام…', 'Gathering the numbers…')) + '</p>';
+
+        Promise.all([
+            client.from('profiles').select('id,email,display_name,created_at,last_seen_at,role').limit(1000),
+            client.from('progress').select('user_id,page,percent,completed,last_seen').limit(5000),
+            client.from('attempts').select('user_id,page,kind,item,correct,created_at').order('created_at', { ascending: false }).limit(5000)
+        ]).then(function (out) {
+            var profs = (out[0] && out[0].data) || [];
+            var prog = (out[1] && out[1].data) || [];
+            var tries = (out[2] && out[2].data) || [];
+            paintAdmin(root, profs, prog, tries);
+        }).catch(function () {
+            root.innerHTML = '<div class="bt-auth-card is-narrow"><p>' +
+                esc(t('مش قادر أجيب البيانات دلوقتي. حدّث الصفحة وجرّب تاني.', 'Could not load the data. Refresh and try again.')) + '</p></div>';
+        });
+    }
+
+    function paintAdmin(root, profs, prog, tries) {
+        var weekAgo = Date.now() - 7 * 86400000;
+        var students = profs.filter(function (p) { return p.role !== 'admin'; });
+        var active = students.filter(function (p) {
+            return p.last_seen_at && new Date(p.last_seen_at).getTime() > weekAgo;
+        }).length;
+        var right = tries.filter(function (a) { return a.correct; }).length;
+        var accuracy = tries.length ? pct(right, tries.length) : 0;
+        var completions = prog.filter(function (p) { return p.completed; }).length;
+
+        var byUser = {};
+        prog.forEach(function (p) {
+            byUser[p.user_id] = byUser[p.user_id] || { done: 0, pages: {} };
+            byUser[p.user_id].pages[p.page] = p;
+            if (p.completed) byUser[p.user_id].done += 1;
+        });
+        var triesByUser = {};
+        tries.forEach(function (a) {
+            triesByUser[a.user_id] = triesByUser[a.user_id] || { total: 0, right: 0 };
+            triesByUser[a.user_id].total += 1;
+            if (a.correct) triesByUser[a.user_id].right += 1;
+        });
+
+        var html = '<div class="bt-auth-wrap">';
+        html += '<div class="bt-stats">' +
+            stat(String(students.length), t('طالب مسجّل', 'Students')) +
+            stat(String(active), t('نشطوا آخر ٧ أيام', 'Active in 7 days')) +
+            stat(String(tries.length), t('إجابة متصححة', 'Answers graded')) +
+            stat(tries.length ? accuracy + '%' : '—', t('متوسط الدقة', 'Average accuracy')) +
+            stat(String(completions), t('فصل مكتمل', 'Chapter completions')) +
+        '</div>';
+
+        html += '<div class="bt-auth-card"><h2>' + esc(t('الطلبة', 'Students')) + '</h2>';
+        if (!students.length) {
+            html += '<p class="bt-empty">' + esc(t('لسه مفيش طلبة سجّلوا.', 'No students yet.')) + '</p>';
+        } else {
+            var sorted = students.slice().sort(function (a, b) {
+                return String(b.last_seen_at || '').localeCompare(String(a.last_seen_at || ''));
+            });
+            html += '<div class="bt-table-wrap"><table class="bt-table"><thead><tr>' +
+                '<th>' + esc(t('الطالب', 'Student')) + '</th>' +
+                '<th>' + esc(t('اتسجل', 'Joined')) + '</th>' +
+                '<th>' + esc(t('آخر نشاط', 'Last seen')) + '</th>' +
+                '<th>' + esc(t('فصول', 'Chapters')) + '</th>' +
+                '<th>' + esc(t('دقة', 'Accuracy')) + '</th>' +
+                '<th>' + esc(t('إجابات', 'Answers')) + '</th>' +
+            '</tr></thead><tbody>';
+            sorted.forEach(function (p, i) {
+                var u = byUser[p.id] || { done: 0, pages: {} };
+                var a = triesByUser[p.id] || { total: 0, right: 0 };
+                var acc = a.total ? pct(a.right, a.total) : null;
+                html += '<tr data-student="' + i + '">' +
+                    '<td><strong>' + esc(p.display_name || (p.email || '').split('@')[0]) + '</strong><br><span style="color:var(--bt-ink-3);font-size:12px">' + esc(p.email || '') + '</span></td>' +
+                    '<td class="is-num">' + esc(fmtDate(p.created_at)) + '</td>' +
+                    '<td class="is-num">' + esc(fmtWhen(p.last_seen_at)) + '</td>' +
+                    '<td class="is-num"><span dir="ltr">' + esc(u.done + ' / ' + CHAPTERS) + '</span></td>' +
+                    '<td class="is-num">' + esc(acc === null ? '—' : acc + '%') + '</td>' +
+                    '<td class="is-num">' + esc(String(a.total)) + '</td>' +
+                '</tr>';
+                html += '<tr class="bt-detail" data-detail="' + i + '" hidden><td colspan="6"><div class="bt-detail-inner">';
+                var any = false;
+                PAGES.forEach(function (page) {
+                    var row = u.pages[page.slug];
+                    if (!row) return;
+                    any = true;
+                    html += '<span class="bt-chip" data-state="' + (row.completed ? 'done' : '') + '">' +
+                        esc(lang() === 'en' ? page.en : page.ar) + (row.completed ? ' ✓' : '') + '</span>';
+                });
+                if (!any) html += '<span class="bt-empty">' + esc(t('لسه فتحش حاجة.', 'Has not opened anything yet.')) + '</span>';
+                html += '</div></td></tr>';
+            });
+            html += '</tbody></table></div>';
+        }
+        html += '</div>';
+
+        html += '<div class="bt-auth-card"><h2>' + esc(t('كل فصل', 'Chapter by chapter')) + '</h2>' +
+            '<div class="bt-table-wrap"><table class="bt-table"><thead><tr>' +
+            '<th>' + esc(t('الفصل', 'Chapter')) + '</th>' +
+            '<th>' + esc(t('خلّصوه', 'Finished by')) + '</th>' +
+            '<th>' + esc(t('فتحوه', 'Opened by')) + '</th>' +
+            '<th>' + esc(t('إجابات', 'Answers')) + '</th>' +
+            '<th>' + esc(t('دقة', 'Accuracy')) + '</th>' +
+            '</tr></thead><tbody>';
+        PAGES.forEach(function (page) {
+            var rows = prog.filter(function (p) { return p.page === page.slug; });
+            var done = rows.filter(function (p) { return p.completed; }).length;
+            var pageTries = tries.filter(function (a) { return a.page === page.slug; });
+            var pageRight = pageTries.filter(function (a) { return a.correct; }).length;
+            var acc = pageTries.length ? pct(pageRight, pageTries.length) : null;
+            html += '<tr>' +
+                '<td>' + esc(lang() === 'en' ? page.en : page.ar) + '</td>' +
+                '<td class="is-num">' + done + '</td>' +
+                '<td class="is-num">' + rows.length + '</td>' +
+                '<td class="is-num">' + pageTries.length + '</td>' +
+                '<td class="is-num">' + (acc === null ? '—' : acc + '%') + '</td>' +
+            '</tr>';
+        });
+        html += '</tbody></table></div></div>';
+
+        html += '<div class="bt-auth-card"><h2>' + esc(t('آخر الإجابات', 'Latest answers')) + '</h2>';
+        if (!tries.length) {
+            html += '<p class="bt-empty">' + esc(t('لسه مفيش إجابات.', 'No answers yet.')) + '</p>';
+        } else {
+            var nameById = {};
+            profs.forEach(function (p) { nameById[p.id] = p.display_name || (p.email || '').split('@')[0]; });
+            html += '<div class="bt-table-wrap"><table class="bt-table"><thead><tr>' +
+                '<th>' + esc(t('الطالب', 'Student')) + '</th>' +
+                '<th>' + esc(t('الفصل', 'Chapter')) + '</th>' +
+                '<th>' + esc(t('السؤال', 'Item')) + '</th>' +
+                '<th>' + esc(t('النتيجة', 'Result')) + '</th>' +
+                '<th>' + esc(t('الوقت', 'When')) + '</th>' +
+                '</tr></thead><tbody>';
+            tries.slice(0, 40).forEach(function (a) {
+                html += '<tr>' +
+                    '<td>' + esc(nameById[a.user_id] || '—') + '</td>' +
+                    '<td>' + esc(pageLabel(a.page)) + '</td>' +
+                    '<td>' + esc(a.item || '') + '</td>' +
+                    '<td>' + esc(a.correct ? t('صح', 'Right') : t('غلط', 'Wrong')) + '</td>' +
+                    '<td class="is-num">' + esc(fmtWhen(a.created_at)) + '</td>' +
+                '</tr>';
+            });
+            html += '</tbody></table></div>';
+        }
+        html += '</div></div>';
+
+        root.innerHTML = html;
+
+        Array.prototype.forEach.call(root.querySelectorAll('tr[data-student]'), function (tr) {
+            tr.addEventListener('click', function () {
+                var detail = root.querySelector('tr[data-detail="' + tr.getAttribute('data-student') + '"]');
+                if (detail) detail.hidden = !detail.hidden;
+            });
+        });
+    }
+
+    /* ---------------- static text on the two account pages ---------------- */
+    function translateStatic() {
+        Array.prototype.forEach.call(document.querySelectorAll('[data-en]'), function (el) {
+            if (!el.hasAttribute('data-ar')) el.setAttribute('data-ar', el.textContent);
+            el.textContent = lang() === 'en' ? el.getAttribute('data-en') : el.getAttribute('data-ar');
+        });
+        var body = document.body;
+        if (body && body.getAttribute('data-title-' + lang())) {
+            document.title = body.getAttribute('data-title-' + lang());
+        }
+    }
+
+    /* ---------------- start ---------------- */
+    function start() {
+        paintChip();
+        translateStatic();
+        document.addEventListener('bt:langchange', function () {
+            paintChip();
+            translateStatic();
+            if (document.getElementById('bt-account')) renderAccount();
+            if (document.getElementById('bt-admin')) renderAdmin();
+        });
+        if (!CFG.url || !CFG.key) return;
+        boot().then(function () {
+            paintChip();
+            if (document.getElementById('bt-account')) renderAccount();
+            if (document.getElementById('bt-admin')) renderAdmin();
+            trackReading();
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', start);
+    } else {
+        start();
+    }
+
+    window.BT_AUTH = {
+        signOut: function () { return client && client.auth.signOut(); },
+        session: function () { return session; },
+        isAdmin: function () { return adminFlag; }
+    };
+})();
