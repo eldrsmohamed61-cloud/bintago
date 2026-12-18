@@ -82,6 +82,11 @@
                 state[index] = { picked: button, right: button === correct };
                 paint(index);
                 paintScore();
+                try {
+                    document.dispatchEvent(new CustomEvent('bt:grade', {
+                        detail: { kind: 'quiz', item: 'q' + (index + 1), correct: button === correct, score: null, total: null }
+                    }));
+                } catch (e) {}
             });
         });
     });
