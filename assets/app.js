@@ -1333,6 +1333,33 @@ window.BT_SUPABASE = {
     }
 
     /* ---------------- admin dashboard ---------------- */
+    function paintQuestions(root, rows) {
+        var card = document.createElement('div');
+        card.className = 'bt-auth-card';
+        var html = '<h2>' + esc(t('أسئلة المساعد', 'What people asked the assistant')) + '</h2>';
+        if (!rows.length) {
+            html += '<p class="bt-empty">' + esc(t('لسه محدش سأل حاجة.', 'Nobody has asked anything yet.')) + '</p>';
+        } else {
+            html += '<div class="bt-table-wrap"><table class="bt-table"><thead><tr>' +
+                '<th>' + esc(t('السؤال', 'Question')) + '</th>' +
+                '<th>' + esc(t('مين', 'Who')) + '</th>' +
+                '<th>' + esc(t('من المنهج', 'From the curriculum')) + '</th>' +
+                '<th>' + esc(t('الوقت', 'When')) + '</th>' +
+                '</tr></thead><tbody>';
+            rows.forEach(function (q) {
+                html += '<tr>' +
+                    '<td>' + esc(q.question) + '</td>' +
+                    '<td>' + esc(q.asker === 'student' ? t('طالب', 'Student') : t('زائر', 'Visitor')) + '</td>' +
+                    '<td>' + esc(q.answered ? t('أيوه', 'Yes') : t('لأ', 'No')) + '</td>' +
+                    '<td class="is-num">' + esc(fmtWhen(q.created_at)) + '</td>' +
+                '</tr>';
+            });
+            html += '</tbody></table></div>';
+        }
+        card.innerHTML = html;
+        root.appendChild(card);
+    }
+
     function renderAdmin() {
         var root = document.getElementById('bt-admin');
         if (!root) return;
@@ -1356,12 +1383,14 @@ window.BT_SUPABASE = {
         Promise.all([
             client.from('profiles').select('id,email,display_name,created_at,last_seen_at,role').limit(1000),
             client.from('progress').select('user_id,page,percent,completed,last_seen').limit(5000),
-            client.from('attempts').select('user_id,page,kind,item,correct,created_at').order('created_at', { ascending: false }).limit(5000)
+            client.from('attempts').select('user_id,page,kind,item,correct,created_at').order('created_at', { ascending: false }).limit(5000),
+            client.from('assistant_questions').select('question,asker,answered,created_at').order('created_at', { ascending: false }).limit(200)
         ]).then(function (out) {
             var profs = (out[0] && out[0].data) || [];
             var prog = (out[1] && out[1].data) || [];
             var tries = (out[2] && out[2].data) || [];
             paintAdmin(root, profs, prog, tries);
+            paintQuestions(root, (out[3] && out[3].data) || []);
         }).catch(function () {
             root.innerHTML = '<div class="bt-auth-card is-narrow"><p>' +
                 esc(t('مش قادر أجيب البيانات دلوقتي. حدّث الصفحة وجرّب تاني.', 'Could not load the data. Refresh and try again.')) + '</p></div>';
@@ -1576,7 +1605,7 @@ window.BT_SUPABASE = {
             errBusy: 'المساعد مشغول شوية. جرّب تاني بعد دقيقة.',
             errEmpty: 'اكتب سؤالك الأول.',
             src: 'من الفصل',
-            note: 'الإجابة من محتوى الموقع. راجعها بنفسك قبل ما تعتمد عليها.',
+            note: 'الإجابة من محتوى الموقع. راجعها بنفسك قبل ما تعتمد عليها. المساعد بيتحسّن من الأسئلة اللي بتتسأل.',
             chips: ['الفرق بين المسقط الأول والتالت؟', 'إزاي أستنتج المسقط التالت الناقص؟', 'إمتى أستخدم القطاع الكامل؟'],
             you: 'إنت'
         },
@@ -1594,7 +1623,7 @@ window.BT_SUPABASE = {
             errBusy: 'The assistant is busy right now. Try again in a minute.',
             errEmpty: 'Type your question first.',
             src: 'from',
-            note: 'Answered from this site\u2019s content. Check it before you rely on it.',
+            note: 'Answered from this site\u2019s content. Check it before you rely on it. The assistant improves from the questions asked.',
             chips: ['First vs third angle views?', 'How do I find the missing third view?', 'When do I use a full section?'],
             you: 'You'
         }
@@ -1854,6 +1883,21 @@ window.BT_SUPABASE = {
         return div;
     }
 
+    var logClient = null;
+    function logQuestion(text, answered) {
+        try {
+            if (!window.supabase || !window.supabase.createClient) return;
+            if (!logClient) logClient = window.supabase.createClient(CFG.url, CFG.key);
+            var signed = false;
+            try { signed = !!(window.BT_AUTH && window.BT_AUTH.session()); } catch (e) { signed = false; }
+            logClient.from('assistant_questions').insert({
+                question: String(text).slice(0, 1200),
+                asker: signed ? 'student' : 'visitor',
+                answered: !!answered
+            }).then(function () { }, function () { });
+        } catch (e) { /* the log never breaks the assistant */ }
+    }
+
     function ask(text) {
         var q = String(text || '').trim();
         if (!q) { els.input.focus(); return; }
@@ -1889,6 +1933,7 @@ window.BT_SUPABASE = {
             if (wait.parentNode) wait.parentNode.removeChild(wait);
             if (out.ok && out.body && out.body.answer) {
                 var node = addBot(out.body.answer);
+                logQuestion(q, !!(out.body.sources && out.body.sources.length));
                 if (out.body.sources && out.body.sources.length) {
                     var src = document.createElement('div');
                     src.className = 'bt-ai-src';
