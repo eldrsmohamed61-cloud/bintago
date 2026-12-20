@@ -27,6 +27,11 @@
         ar: {
             open: 'قيّم رسمتك',
             openSub: 'صوّر ورقتك، ونشوف اللي صح واللي محتاج تظبيط',
+            openTop: 'صوّر رسمتك وخد تقييم على حل التمرين — في أي تمرين في الفصل',
+            chooseEx: 'التمرين اللي بترسمه',
+            choosePick: 'اختار التمرين',
+            chooseHint: 'التقييم بيقارن رسمتك بحل التمرين اللي تختاره.',
+            needEx: 'اختار التمرين الأول، عشان أقارن بحله الصح.',
             title: 'تصحيح رسمتك',
             privacy: 'الصورة هتتحفظ على سيرفر الموقع، ومالك الموقع يقدر يشوفها. متصوّرش ورقة فيها حاجة مش عايز حد يشوفها.',
             steps: 'صوّر الورقة كلها من فوق، في نور كويس، والكاميرا ثابتة. خلي الرسمة تملأ الصورة.',
@@ -77,6 +82,11 @@
         en: {
             open: 'Review my drawing',
             openSub: 'Photograph your sheet and see what is right and what needs fixing',
+            openTop: 'Photograph your drawing and get it checked against the lesson solution',
+            chooseEx: 'The exercise you are drawing',
+            choosePick: 'Choose the exercise',
+            chooseHint: 'The review compares your drawing with the solution of the exercise you pick.',
+            needEx: 'Pick the exercise first, so I compare against the right solution.',
             title: 'Review your drawing',
             privacy: 'Your photo is stored on the site\u2019s server and the site owner can see it. Do not photograph a page you would not want seen.',
             steps: 'Photograph the whole sheet from above, in good light, with the camera steady. Let the drawing fill the frame.',
@@ -161,6 +171,12 @@
 
     var CSS = [
         '.bt-rv{margin-block:.9rem;border:1px solid var(--bt-rule);border-radius:14px;padding:.9rem 1rem;background:var(--bt-paper)}',
+        '.bt-rv-top{margin-block:1rem 1.2rem}',
+        '.bt-rv-top .bt-rv-open{box-shadow:0 10px 26px rgba(18,67,60,.18)}',
+        '.bt-rv-choose{display:grid;gap:.35rem;font-weight:650;font-size:.9rem;color:var(--bt-ink)}',
+        '.bt-rv-choose small{font-weight:400;font-size:.8rem;color:var(--bt-ink-3)}',
+        '.bt-rv-select{box-sizing:border-box;inline-size:100%;border:1px solid var(--bt-rule);border-radius:10px;',
+        'background:var(--bt-bg,#fff);color:inherit;font:inherit;padding:.6rem .7rem;line-height:1.6}',
         '.bt-rv-open{display:flex;align-items:center;gap:.7rem;border:1px solid var(--bt-accent);',
         'background:var(--bt-accent);color:var(--bt-paper);border-radius:14px;padding:.7rem 1.1rem;',
         'font:inherit;font-weight:700;font-size:.95rem;cursor:pointer;min-height:48px;text-align:start;inline-size:100%}',
@@ -400,36 +416,72 @@
         return !!d.querySelector('p.file-paragraph');
     }
 
+    function drawableBlocks() {
+        var out = [];
+        Array.prototype.forEach.call(document.querySelectorAll('article.bt-draw'), function (block, i) {
+            if (isDrill(block)) return;
+            var prompt = blockPrompt(block);
+            if (!prompt) return;
+            var h = block.querySelector('h3');
+            out.push({
+                node: block,
+                index: i + 1,
+                title: h ? h.textContent.trim() : '',
+                prompt: prompt
+            });
+        });
+        return out;
+    }
+
+    function cameraIcon() {
+        return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" ' +
+            'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+            '<path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.6l1.1-1.6A1.5 1.5 0 0 1 9.5 3.7h5a1.5 1.5 0 0 1 1.3.7L16.9 6h1.6A2.5 2.5 0 0 1 21 8.5v8A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/>' +
+            '<circle cx="12" cy="12.4" r="3.4"/></svg>';
+    }
+
     function attach() {
         var slug = pageSlug();
         if (!slug || (DIRS.indexOf(slug) < 0 && FILES.indexOf(slug) < 0)) return;
-        var blocks = Array.prototype.slice.call(document.querySelectorAll('article.bt-draw'));
-        blocks.forEach(function (block, i) {
+        drawableBlocks().forEach(function (item) {
+            var block = item.node;
             if (block.getAttribute('data-bt-rv')) return;
-            var prompt = blockPrompt(block);
-            if (!prompt) return;
-            if (isDrill(block)) return;
             block.setAttribute('data-bt-rv', 'ready');
             var host = document.createElement('div');
             host.className = 'bt-rv';
-            host.innerHTML = '<button type="button" class="bt-rv-open">' +
-                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-                '<path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.6l1.1-1.6A1.5 1.5 0 0 1 9.5 3.7h5a1.5 1.5 0 0 1 1.3.7L16.9 6h1.6A2.5 2.5 0 0 1 21 8.5v8A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5z"/>' +
-                '<circle cx="12" cy="12.4" r="3.4"/></svg>' +
+            host.innerHTML = '<button type="button" class="bt-rv-open">' + cameraIcon() +
                 '<span><b>' + esc(t('open')) + '</b><small>' + esc(t('openSub')) + '</small></span>' +
                 '</button>';
             var anchor = block.querySelector('details') || block.lastElementChild;
             if (anchor && anchor.parentNode === block) block.insertBefore(host, anchor.nextSibling);
             else block.appendChild(host);
             host.querySelector('.bt-rv-open').addEventListener('click', function () {
-                openPanel(host, slug, i + 1);
+                openPanel(host, slug, item.index, null);
             });
+        });
+    }
+
+    /* the entry point he asked for: right under the chapter title, before the lesson */
+    function topBar() {
+        var slug = pageSlug();
+        if (!slug || (DIRS.indexOf(slug) < 0 && FILES.indexOf(slug) < 0)) return;
+        var list = drawableBlocks();
+        if (!list.length) return;
+        var head = document.querySelector('header.bt-module-intro');
+        if (!head || document.querySelector('.bt-rv-top')) return;
+        var bar = document.createElement('div');
+        bar.className = 'bt-rv-top';
+        bar.innerHTML = '<button type="button" class="bt-rv-open">' + cameraIcon() +
+            '<span><b>' + esc(t('open')) + '</b><small>' + esc(t('openTop')) + '</small></span></button>';
+        head.insertAdjacentElement('afterend', bar);
+        bar.querySelector('.bt-rv-open').addEventListener('click', function () {
+            openPanel(bar, slug, null, list);
         });
     }
 
     /* ---------------- the panel ---------------- */
 
-    function openPanel(host, slug, blockIndex) {
+    function openPanel(host, slug, blockIndex, list) {
         if (host.getAttribute('data-open') === '1') {
             var p0 = host.querySelector('.bt-rv-panel');
             if (p0) p0.hidden = !p0.hidden;
@@ -438,7 +490,18 @@
         host.setAttribute('data-open', '1');
         var panel = document.createElement('div');
         panel.className = 'bt-rv-panel';
+        var picker = '';
+        if (!blockIndex && list && list.length) {
+            picker = '<label class="bt-rv-choose"><span>' + esc(t('chooseEx')) + '</span>' +
+                '<select class="bt-rv-select"><option value="">' + esc(t('choosePick')) + '</option>';
+            list.forEach(function (item) {
+                var label = (item.title ? item.title + ' — ' : '') + item.prompt.slice(0, 70);
+                picker += '<option value="' + item.index + '">' + esc(label) + '</option>';
+            });
+            picker += '</select><small>' + esc(t('chooseHint')) + '</small></label>';
+        }
         panel.innerHTML =
+            picker +
             '<p class="bt-rv-privacy">' + esc(t('privacy')) + '</p>' +
             '<p class="bt-rv-steps">' + esc(t('steps')) + '</p>' +
             '<label class="bt-rv-pick"><span>' + esc(t('pick')) + '</span>' +
@@ -456,7 +519,16 @@
         var previewImg = preview.querySelector('img');
         var send = panel.querySelector('.bt-rv-send');
         var result = panel.querySelector('.bt-rv-result');
-        var state = { blob: null, canvas: null };
+        var state = { blob: null, canvas: null, block: blockIndex || 0 };
+
+        var chooser = panel.querySelector('.bt-rv-select');
+        if (chooser) {
+            chooser.addEventListener('change', function () {
+                state.block = Number(chooser.value) || 0;
+                result.hidden = true;
+                send.disabled = !(state.blob && state.block);
+            });
+        }
 
         panel.querySelector('.bt-rv-close').addEventListener('click', function () {
             panel.hidden = true;
@@ -496,8 +568,9 @@
                     state.blob = blob;
                     previewImg.src = URL.createObjectURL(blob);
                     preview.hidden = false;
-                    send.disabled = false;
-                    say(msg, '', false);
+                    send.disabled = !state.block;
+                    if (!state.block) say(msg, t('needEx'), true);
+                    else say(msg, '', false);
                 });
             }).catch(function () {
                 say(msg, t('notImage'), true);
@@ -505,7 +578,7 @@
         });
 
         send.addEventListener('click', function () {
-            if (!state.blob || send.disabled) return;
+            if (!state.blob || !state.block || send.disabled) return;
             send.disabled = true;
             result.hidden = true;
             say(msg, t('uploading'), false);
@@ -520,7 +593,7 @@
                 if (res && res.error) throw new Error(res.error.message || 'upload');
                 say(msg, t('judging'), false);
                 return client.functions.invoke(FN, {
-                    body: { page: slug, block: blockIndex, lang: lang(), imagePath: path }
+                    body: { page: slug, block: state.block, lang: lang(), imagePath: path }
                 });
             }).then(function (res) {
                 if (res && res.error) throw res.error;
@@ -553,7 +626,7 @@
                 else if (code >= 500 || code === 0) say(msg, t('busy'), true);
                 else if (err && err.message === 'lib') say(msg, t('network'), true);
                 else say(msg, t('failed'), true);
-                send.disabled = false;
+                send.disabled = !(state.blob && state.block);
             });
         });
     }
@@ -712,7 +785,7 @@
     function start() {
         injectCss();
         if (document.getElementById('bt-admin')) dashPanel();
-        else attach();
+        else { attach(); topBar(); }
         document.addEventListener('bt:lang', function () { /* labels are built on demand */ });
     }
 
