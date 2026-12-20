@@ -402,9 +402,8 @@
         blocks.forEach(function (block, i) {
             if (block.getAttribute('data-bt-rv')) return;
             var prompt = blockPrompt(block);
-            if (!prompt || !DRAW.test(prompt)) return;
+            if (!prompt) return;
             if (isDrill(block)) return;
-            if (!hasSolution(block)) return;
             block.setAttribute('data-bt-rv', 'ready');
             var host = document.createElement('div');
             host.className = 'bt-rv';
@@ -538,10 +537,10 @@
                     row.appendChild(again);
                 }
             }).catch(function (err) {
-                var code = err && (err.context && err.context.status || err.status);
+                var code = err && (err.context && err.context.status || err.status) || 0;
                 if (code === 429) say(msg, t('limited'), true);
-                else if (code === 503) say(msg, t('busy'), true);
                 else if (code === 413) say(msg, t('tooBig'), true);
+                else if (code >= 500 || code === 0) say(msg, t('busy'), true);
                 else if (err && err.message === 'lib') say(msg, t('network'), true);
                 else say(msg, t('failed'), true);
                 send.disabled = false;
