@@ -2008,3 +2008,24 @@ window.BT_SUPABASE = {
         new MutationObserver(relabel).observe(document.documentElement, { attributes: true, attributeFilter: ['data-lang'] });
     } catch (e) { /* older browsers keep the first label */ }
 })();
+
+/* bintago drawing review: the review UI is loaded only on pages that carry
+   exercises (article.bt-draw), so the button never shows where there is
+   nothing to review. review.js decides the rest. */
+(function () {
+    'use strict';
+    if (window.__btReviewLoader) return;
+    window.__btReviewLoader = true;
+    function load() {
+        if (window.__btReviewBooted) return;
+        if (!document.querySelector('article.bt-draw')) return;
+        var tag = document.querySelector('script[src*="assets/app.js"]');
+        var base = tag ? tag.src.replace(/assets\/app\.js.*$/, '') : '';
+        var s = document.createElement('script');
+        s.src = base + 'assets/review.js';
+        s.defer = true;
+        document.head.appendChild(s);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', load);
+    else load();
+})();
